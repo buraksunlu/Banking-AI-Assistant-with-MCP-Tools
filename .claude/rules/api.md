@@ -26,13 +26,14 @@ paths:
   bütün hesaplarda filtreli aramayı (`SearchAsync`, `GET /api/transactions`, ANA-09) ve tek işlemi (`GetAsync`, API-10)
   `TransactionSearchService` ile döndürür (yeni sorgu yazma), işlem eklemeyi
   (`CreateAsync`, API-11, `POST /api/accounts/{accountId}/transactions` → 201 + Location `/api/transactions/{id}`)
-  `ITransactionWriteService` ile yapar; route'lar farklı köklerde olduğu için sınıfta `[Route]` yok, her action tam
+  komutla yapar (ARCH-01: `AddTransactionCommand` → `ICommandHandler<AddTransactionCommand, TransactionWriteResult>`; hesap açma
+  `OpenAccountCommand`; controller komutu kurup işleyiciye verir, işleyiciler yalnız `Program.cs`'te kayıtlı); route'lar farklı köklerde olduğu için sınıfta `[Route]` yok, her action tam
   route'unu taşır. İşlem listeleri imleçle sayfalanır (API-17: `cursor` → `nextCursor`, opak `TransactionCursor`, SQL
   `(OccurredAt, Id) < (…)`; offset yok); `period=AllTime` bütün geçmiştir ve yalnız işlem listelerinde geçerlidir
   (`PeriodParameters.Resolve(…, allowAllTime: true)`; `PeriodResolver.Resolve` onu reddeder, başı `ResolveAllTime` en eski işlemden çözer). Dönem parametreleri her endpoint'te `Api/Queries/PeriodParameters` ile okunur (hata → `ArgumentException`
   → 400); query'deki enum'lar `Api/Queries/ExactEnum` ile yalnız tam adla. `AnalyticsController` (`/api/analytics/...`, ANA-09) analytics servislerini (Scoped, somut sınıf) çağırır; dönem
   zorunlu. İş saati (`Api/Time/BusinessClock`): `BANKINGAI_DEMO_NOW` verilirse analytics dönemleri ve yeni işlem zamanı o
-  ana sabitlenir; `PeriodResolver` ve `TransactionWriteService` bunu kullanır, `TokenIssuer`/JWT gerçek `TimeProvider`'da
+  ana sabitlenir; `PeriodResolver` ve `AddTransactionHandler` bunu kullanır, `TokenIssuer`/JWT gerçek `TimeProvider`'da
   kalır. Analytics API testleri `TestApi.Create((BusinessClock.DemoNowKey, BusinessClockTests.DemoNow))` ile sembolik
   dönem kullanır; ayarsız testlerde rakam kontrolü sabit `from`/`to` ile yapılır.
 - Hesap okuma `Application/Accounts`: `IAccountReadService` (kullanıcı kararı: controller'lar interface'e bağlanır;

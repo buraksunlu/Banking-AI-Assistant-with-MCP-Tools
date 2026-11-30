@@ -454,7 +454,7 @@
     <text class="sub" x="140" y="150" style="fill:#7FB2E8">ekranlar: REST, model yok</text>
   </svg>
   </div>
-  <p class="hint r" style="--i:3; margin-top:10px">API ve MCP aynı okuma servislerini ve aynı JWT kurallarını paylaşır; yazma servisleri yalnız API'de kayıtlı.</p>
+  <p class="hint r" style="--i:3; margin-top:10px">API ve MCP aynı okuma servislerini ve aynı JWT kurallarını paylaşır; yazma işleri (komut işleyicileri) yalnız API'de kayıtlı.</p>
 </section>
 
 <!-- ============ 5a. Architecture patterns (DEMO-06) ============ -->
@@ -468,7 +468,7 @@
     <article class="pat"><b>Backend for Frontend</b><span class="tr">Tek kapı</span><code class="at">src/BankingAI.Api/Controllers/AssistantController.cs</code><p>Telefon yalnız .NET ile konuşur, sohbeti AI servisine o iletir. Token, hız sınırı ve hata kodu tek yerde.</p></article>
     <article class="pat"><b>Tool Calling + MCP</b><span class="tr">Araç çağırma</span><code class="at">src/BankingAI.McpServer/Tools/</code><p>Model 20 araçtan birini seçer, aracı sunucu çalıştırır. Modelin SQL yazacağı ya da veri değiştireceği bir yol yok.</p></article>
     <article class="pat"><b>Rules First, Model Last</b><span class="tr">Önce kural, sonra model</span><code class="at">ai/service/routing.py</code><p>Kelime kuralı tutarsa model hiç çağrılmaz; tutmazsa modele daraltılmış liste gider. Hızlı, öngörülebilir, ölçülebilir.</p></article>
-    <article class="pat"><b>CQRS-lite</b><span class="tr">Okuma ve yazma ayrımı</span><code class="at">src/BankingAI.Hosting/BankingServiceCollectionExtensions.cs</code><p>Okuma servisleri API ile MCP'nin ortak kurulumunda, yazma servisleri yalnız API'de. MCP yazmaya teknik olarak ulaşamaz.</p></article>
+    <article class="pat"><b>CQRS-lite</b><span class="tr">Komut ve sorgu ayrımı</span><code class="at">src/BankingAI.Application/Cqrs/</code><p>Her yazma bir komut ve tek işleyicisi var; işleyiciler yalnız API'de kayıtlı. MCP yazmaya teknik olarak ulaşamaz, bunu iki test denetliyor.</p></article>
     <article class="pat"><b>Defense in Depth</b><span class="tr">Katmanlı savunma, varsayılan kapalı</span><code class="at">src/BankingAI.Data/Validation/</code><p>Kural dört katta: girdi → entity → SaveChanges → DB CHECK. Açıkça serbest bırakılmayan her uç token ister.</p></article>
   </div>
   <div class="unused r" style="--i:3"><b class="am">Bilerek yok:</b><span class="pill">Repository katmanı · DbContext zaten o</span><span class="pill">Mikroservis · tek veritabanı, tek repo</span><span class="pill">Event sourcing</span><span class="pill">Modelde SQL</span></div>

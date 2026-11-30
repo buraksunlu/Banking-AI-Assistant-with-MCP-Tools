@@ -5,9 +5,10 @@ using BankingAI.Api.Controllers;
 using BankingAI.Api.Errors;
 using BankingAI.Api.OpenApi;
 using BankingAI.Api.Security;
-using BankingAI.Application.Accounts;
+using BankingAI.Application.Accounts.Commands;
 using BankingAI.Application.Analytics;
-using BankingAI.Application.Transactions;
+using BankingAI.Application.Cqrs;
+using BankingAI.Application.Transactions.Commands;
 using BankingAI.Data;
 using BankingAI.Hosting;
 using BankingAI.Hosting.Json;
@@ -40,8 +41,11 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 // shared with the MCP server (BankingAI.Hosting, MCP-a K8-A). What follows is only what the API itself exposes.
 builder.Services.AddBankingCore();
 builder.Services.AddSingleton<TokenIssuer>();
-builder.Services.AddScoped<IAccountWriteService, AccountWriteService>();
-builder.Services.AddScoped<ITransactionWriteService>(services => new TransactionWriteService(
+// Commands (ARCH-01, CQRS): every change of state has one handler, and only this program registers them; the MCP server
+// shares AddBankingCore above but none of these, so the model can never reach a write.
+builder.Services.AddScoped<ICommandHandler<OpenAccountCommand, AccountWriteResult>, OpenAccountHandler>();
+// A factory because the handler needs the business clock's TimeProvider, not the system one registered for tokens.
+builder.Services.AddScoped<ICommandHandler<AddTransactionCommand, TransactionWriteResult>>(services => new AddTransactionHandler(
     services.GetRequiredService<BankingDbContext>(), services.GetRequiredService<PeriodResolver>(),
     services.GetRequiredService<BusinessClock>().Time, services.GetRequiredService<TransactionSearchService>()));
 

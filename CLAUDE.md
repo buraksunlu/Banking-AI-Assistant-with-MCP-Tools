@@ -124,8 +124,9 @@ BankingAI.Data.Tests ───────────────────�
 
 `BankingAI.Hosting` (MCP-a K8-A) API ile MCP server'ın ortak kurulumudur: `JwtSettings`, `BusinessClock`,
 `ClaimsPrincipalExtensions` (`GetCustomerId`), `BankingJson` (+ `StrictEnumConverter`) ve `AddBankingCore()` (DbContext,
-saat, JWT, varsayılan token politikası, **yalnız okuma** servisleri) + `EnsureBankingCoreSettings()`. Yazma servisleri
-(`IAccountWriteService`, `ITransactionWriteService`) ve `TokenIssuer` yalnız API'de kayıtlıdır.
+saat, JWT, varsayılan token politikası, **yalnız okuma** servisleri) + `EnsureBankingCoreSettings()`. Yazma işleri CQRS komutudur
+(ARCH-01, `docs/cqrs.md`): `Application/Cqrs` (`ICommand<T>`, `ICommandHandler<,>`), `Accounts/Commands/OpenAccount`,
+`Transactions/Commands/AddTransaction`; komut işleyicileri ve `TokenIssuer` yalnız API'de kayıtlıdır (`CommandBoundaryTests`, iki projede).
 
 `BankingAI.Data` bir **kütüphanedir**: DbContext, entity, configuration, migration ve seed kodu.
 `BankingAI.Cli` yalnız `Program.cs`'i (migrate/show/seed komutları) taşıyan Exe'dir ve dotnet-ef'in

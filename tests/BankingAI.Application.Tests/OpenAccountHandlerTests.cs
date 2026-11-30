@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 using BankingAI.Application.Accounts;
+using BankingAI.Application.Accounts.Commands;
+using BankingAI.Application.Cqrs;
 using BankingAI.Application.Analytics;
 using BankingAI.Data;
 using BankingAI.Data.Enums;
@@ -9,9 +11,9 @@ using static BankingAI.Application.Tests.DemoData;
 
 namespace BankingAI.Application.Tests;
 
-// API-07. Every test runs in a transaction that is rolled back, so the demo database keeps its accounts.
+// API-07 (a command since ARCH-01). Every test runs in a transaction that is rolled back, so the demo database keeps its accounts.
 // Only the sequence moves on (PostgreSQL never rolls a sequence back), which leaves harmless gaps in "ACC-n".
-public sealed class AccountWriteServiceTests
+public sealed class OpenAccountHandlerTests
 {
     private static BankingDbContext Db()
     {
@@ -20,10 +22,10 @@ public sealed class AccountWriteServiceTests
         return new BankingDbContext();
     }
 
-    private static IAccountWriteService Service(BankingDbContext db)
+    private static ICommandHandler<OpenAccountCommand, AccountWriteResult> Service(BankingDbContext db)
     {
         var periods = new PeriodResolver(new FixedTimeProvider(DemoNowUtc));
-        return new AccountWriteService(db, periods, new AccountReadService(db, periods));
+        return new OpenAccountHandler(db, periods, new AccountReadService(db, periods));
     }
 
     private static long NumberOf(AccountDto account)
@@ -40,7 +42,7 @@ public sealed class AccountWriteServiceTests
         await using var db = Db();
         await using var scope = await db.Database.BeginTransactionAsync();
 
-        var created = (await Service(db).CreateAsync(EmptyCustomer, new NewAccount("Tatil birikimi", "EUR"))).Account;
+        var created = (await Service(db).HandleAsync(new OpenAccountCommand(EmptyCustomer, "Tatil birikimi", "EUR"))).Account;
 
         Assert.Equal(("Tatil birikimi", "EUR", AccountType.Personal, 0m),
             (created.AccountName, created.CurrencyCode, created.AccountType, created.Balance));
@@ -60,8 +62,8 @@ public sealed class AccountWriteServiceTests
         await using var scope = await db.Database.BeginTransactionAsync();
         var service = Service(db);
 
-        var first = (await service.CreateAsync(EmptyCustomer, new NewAccount("Bir", "TRY"))).Account;
-        var second = (await service.CreateAsync(EmptyCustomer, new NewAccount("Bir", "TRY"))).Account; // same name is allowed
+        var first = (await service.HandleAsync(new OpenAccountCommand(EmptyCustomer, "Bir", "TRY"))).Account;
+        var second = (await service.HandleAsync(new OpenAccountCommand(EmptyCustomer, "Bir", "TRY"))).Account; // same name is allowed
 
         Assert.True(NumberOf(second) > NumberOf(first));
         Assert.NotEqual(first.Id, second.Id);
@@ -76,8 +78,8 @@ public sealed class AccountWriteServiceTests
         await using var db = Db();
         var service = Service(db);
 
-        await Assert.ThrowsAsync<CustomerNotFoundException>(() => service.CreateAsync(Guid.NewGuid(), new NewAccount("Tatil", "EUR")));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(Guid.Empty, new NewAccount("Tatil", "EUR")));
+        await Assert.ThrowsAsync<CustomerNotFoundException>(() => service.HandleAsync(new OpenAccountCommand(Guid.NewGuid(), "Tatil", "EUR")));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.HandleAsync(new OpenAccountCommand(Guid.Empty, "Tatil", "EUR")));
         Assert.Empty(db.ChangeTracker.Entries());
     }
 
@@ -91,7 +93,7 @@ public sealed class AccountWriteServiceTests
         await using var db = Db();
         await using var scope = await db.Database.BeginTransactionAsync();
 
-        await Assert.ThrowsAsync<ArgumentException>(() => Service(db).CreateAsync(EmptyCustomer, new NewAccount(name, currency)));
+        await Assert.ThrowsAsync<ArgumentException>(() => Service(db).HandleAsync(new OpenAccountCommand(EmptyCustomer, name, currency)));
         Assert.False(await db.Accounts.AnyAsync(a => a.CustomerId == EmptyCustomer));
 
         await scope.RollbackAsync();
@@ -107,8 +109,8 @@ public sealed class AccountWriteServiceTests
         await using var scope = await db.Database.BeginTransactionAsync();
         var service = Service(db);
 
-        var first = await service.CreateAsync(EmptyCustomer, new NewAccount("Tatil", "EUR"), "hesap-tatil");
-        var retry = await service.CreateAsync(EmptyCustomer, new NewAccount("Tatil", "EUR"), "hesap-tatil");
+        var first = await service.HandleAsync(new OpenAccountCommand(EmptyCustomer, "Tatil", "EUR", "hesap-tatil"));
+        var retry = await service.HandleAsync(new OpenAccountCommand(EmptyCustomer, "Tatil", "EUR", "hesap-tatil"));
 
         Assert.Equal((false, true), (first.Replayed, retry.Replayed));
         Assert.Equal(first.Account, retry.Account);
@@ -125,10 +127,10 @@ public sealed class AccountWriteServiceTests
         await using var db = Db();
         await using var scope = await db.Database.BeginTransactionAsync();
         var service = Service(db);
-        await service.CreateAsync(EmptyCustomer, new NewAccount("Tatil", "EUR"), "hesap-tatil");
+        await service.HandleAsync(new OpenAccountCommand(EmptyCustomer, "Tatil", "EUR", "hesap-tatil"));
 
         await Assert.ThrowsAsync<BankingAI.Data.Writing.IdempotencyConflictException>(
-            () => service.CreateAsync(EmptyCustomer, new NewAccount("Tatil", "USD"), "hesap-tatil"));
+            () => service.HandleAsync(new OpenAccountCommand(EmptyCustomer, "Tatil", "USD", "hesap-tatil")));
         Assert.Equal(1, await db.Accounts.CountAsync(a => a.CustomerId == EmptyCustomer));
 
         await scope.RollbackAsync();
@@ -142,8 +144,8 @@ public sealed class AccountWriteServiceTests
         await using var scope = await db.Database.BeginTransactionAsync();
         var service = Service(db);
 
-        await service.CreateAsync(EmptyCustomer, new NewAccount("Tatil", "EUR"));
-        await service.CreateAsync(EmptyCustomer, new NewAccount("Tatil", "EUR"));
+        await service.HandleAsync(new OpenAccountCommand(EmptyCustomer, "Tatil", "EUR"));
+        await service.HandleAsync(new OpenAccountCommand(EmptyCustomer, "Tatil", "EUR"));
 
         Assert.Equal(2, await db.Accounts.CountAsync(a => a.CustomerId == EmptyCustomer));
 

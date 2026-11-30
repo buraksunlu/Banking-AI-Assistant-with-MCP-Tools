@@ -937,6 +937,12 @@ Her önemli geliştirme sonunda mevcut proje durumunu takip et.
 Şunları güncel tut:
 
 COMPLETED
+- CQRS komut tarafı (ARCH-01 PR1, 30 Kasım 2026, `arch-01-cqrs-commands`; mentör isteği; K1-B K2-B K3-B+D K4-A K5-A K6-D K7-B, docs/cqrs.md):
+  `Application/Cqrs` (`ICommand<T>`, `ICommandHandler<TCommand,TResult>`); `IAccountWriteService`/`ITransactionWriteService` yerine
+  `OpenAccountCommand`/`OpenAccountHandler` ve `AddTransactionCommand`/`AddTransactionHandler` (iş mantığı aynen taşındı). Dağıtıcı yok
+  (K4-A, MediatR yok): controller işleyiciyi doğrudan alır. İşleyiciler yalnız API'de; `CommandBoundaryTests` (Api: bilinen işleyici listesi,
+  komut başına tek işleyici, API'de kayıtlı; McpServer: hiç kayıtlı değil). HTTP sözleşmesi bayt bayt aynı (OpenAPI testi). Sırada PR2
+  (sorgu sözleşmesi `IQuery`/`IQueryHandler`) ve PR3 (MCP için yalnız SELECT yetkili veritabanı rolü, betik ikinci onayla).
 - Desen slaytları (DEMO-06, 30 Kasım 2026, `demo-06-patterns`; K1-C K2-A K3-D K4-A K5-A K6-A K7 "birleştir, sonra denerim"): mimari slaytının
   arkasında üç slayt (25 slayt), "Nasıl" bölümü: mimari desenler 7 kart + "bilerek yok" şeridi, .NET backend desenleri 8, AI/iPhone/test
   desenleri 8. Her kart İngilizce ad, Türkçe ad, kodda yol ve neden; uzun anlatım konuşmacı notunda. Slaytlar simülatöre soru göndermez
