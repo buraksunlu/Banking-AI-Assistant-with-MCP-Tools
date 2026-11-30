@@ -4,7 +4,8 @@ using BankingAI.Api.Errors;
 using BankingAI.Api.Queries;
 using BankingAI.Api.Security;
 using BankingAI.Application.Analytics;
-using BankingAI.Application.Transactions;
+using BankingAI.Application.Cqrs;
+using BankingAI.Application.Transactions.Commands;
 using BankingAI.Data.Enums;
 using BankingAI.Data.Validation;
 using BankingAI.Hosting.Security;
@@ -24,7 +25,7 @@ public sealed record TransactionPage(
 /// The logged-in customer's transactions: an account's list, the search over all accounts, single transactions and
 /// adding a synthetic one.
 /// Listing, filtering and ownership are done by <see cref="TransactionSearchService"/>, writing by
-/// <see cref="ITransactionWriteService"/>; this controller only translates HTTP.
+/// <see cref="AddTransactionHandler"/> (a command, ARCH-01); this controller only translates HTTP.
 /// </summary>
 /// <remarks>
 /// Each action carries its full route because the two live under different roots: a list belongs to an
@@ -32,7 +33,8 @@ public sealed record TransactionPage(
 /// </remarks>
 [ApiController]
 public sealed class TransactionsController(
-    TransactionSearchService search, ITransactionWriteService writer, SpendingBreakdownService breakdown) : ControllerBase
+    TransactionSearchService search, ICommandHandler<AddTransactionCommand, TransactionWriteResult> addTransaction,
+    SpendingBreakdownService breakdown) : ControllerBase
 {
     /// <summary>Period used when the client gives neither a period nor dates (decision 1-B).</summary>
     public const PeriodKind DefaultPeriod = PeriodKind.Last3Months;
@@ -156,10 +158,9 @@ public sealed class TransactionsController(
         CancellationToken cancellationToken)
     {
         // Required and validated by the request rules before this runs, so the values are present. The key is
-        // checked by the service (required for money), so its error names the field like every other rule.
-        var result = await writer.CreateAsync(User.GetCustomerId(), accountId,
-            new NewTransaction(request.Kind!.Value, request.Amount!.Value, request.Description, request.Merchant),
-            idempotencyKey, cancellationToken);
+        // checked by the handler (required for money), so its error names the field like every other rule.
+        var result = await addTransaction.HandleAsync(new AddTransactionCommand(User.GetCustomerId(), accountId,
+            request.Kind!.Value, request.Amount!.Value, request.Description, request.Merchant, idempotencyKey), cancellationToken);
         // A retry gets the first answer unchanged (201, same body and Location); the header only says so.
         if (result.Replayed)
             Response.Headers[ApiProblems.ReplayedHeader] = "true";

@@ -1,5 +1,5 @@
 using BankingAI.Application.Analytics;
-using BankingAI.Application.Transactions;
+using BankingAI.Application.Transactions.Commands;
 using BankingAI.Data;
 using BankingAI.Data.Enums;
 using BankingAI.Data.Writing;
@@ -9,10 +9,10 @@ using static BankingAI.Application.Tests.DemoData;
 
 namespace BankingAI.Application.Tests;
 
-// API-11. The writer commits its own DB transaction, so these tests cannot roll back: every write goes to a
+// API-11 (a command since ARCH-01). The writer commits its own DB transaction, so these tests cannot roll back: every write goes to a
 // TemporaryCustomer that is deleted afterwards. Demo accounts are never the target, not even of a test that
 // expects a refusal, so a check broken on purpose can only ever touch temporary rows.
-public sealed class TransactionWriteServiceTests
+public sealed class AddTransactionHandlerTests
 {
     // One minute in the past (never "future" for the validation) and whole seconds, so the stored OccurredAt
     // (PostgreSQL keeps microseconds) compares exactly.
@@ -34,8 +34,8 @@ public sealed class TransactionWriteServiceTests
         string? key, string description = "API-11 test", string? merchant = null, CancellationToken cancellationToken = default)
     {
         await using var db = new BankingDbContext();
-        var service = new TransactionWriteService(db, new PeriodResolver(new FixedTimeProvider(Now)), new FixedTimeProvider(Now), Reader(db));
-        return await service.CreateAsync(customerId, accountId, new NewTransaction(kind, amount, description, merchant), key, cancellationToken);
+        var handler = new AddTransactionHandler(db, new PeriodResolver(new FixedTimeProvider(Now)), new FixedTimeProvider(Now), Reader(db));
+        return await handler.HandleAsync(new AddTransactionCommand(customerId, accountId, kind, amount, description, merchant, key), cancellationToken);
     }
 
     private static async Task<(decimal Balance, int Transactions)> StateAsync(Guid accountId)

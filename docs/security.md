@@ -65,8 +65,8 @@ SwiftUI ──(Bearer token)──► API ──(aynı token, HTTP header)──
   (`ICustomerCheck`). Mesaj metni ve token .NET logunda yer almaz (K9-A, testli); AI servisi de token'ı loglamaz (AI-14a).
 - MCP server (MCP-a, 19 Ekim 2026, docs/mcp.md): ayrı süreç, yalnız `127.0.0.1:5249`; API ile **aynı** JWT doğrulaması
   (`BankingAI.Hosting`, tek kopya), token yoksa/geçersizse HTTP 401 ve hiçbir araç çalışmaz; müşteri `sub`'dan, araçlarda müşteri,
-  hesap ya da tarih argümanı yok (keşif testi şemayı birebir kontrol eder). Silinmiş müşteri `session_invalid`. Yazma servisleri MCP
-  server'ın DI'ında kayıtlı değil; araçlar `ReadOnly`. Token logda yok (testli). Kullanıcının tam token'ı MCP'ye kadar gidiyor;
+  hesap ya da tarih argümanı yok (keşif testi şemayı birebir kontrol eder). Silinmiş müşteri `session_invalid`. Yazma işleri (CQRS komut
+  işleyicileri, ARCH-01) MCP server'ın DI'ında kayıtlı değil (`McpServer.Tests/CommandBoundaryTests`); araçlar `ReadOnly`. Token logda yok (testli). Kullanıcının tam token'ı MCP'ye kadar gidiyor;
   kısa ömürlü yalnız-MCP token'ı SEC-07.
 - AI servisi → MCP (MCP-b, 20 Ekim 2026): token yalnız `Authorization` başlığında (her istekte; testte gövdede olmadığı doğrulanır),
   modele, araç argümanına ve loga girmez. Araç listesi de token'la alınır (tokensız `tools/list` yok). MCP server'ın tek açık adresi

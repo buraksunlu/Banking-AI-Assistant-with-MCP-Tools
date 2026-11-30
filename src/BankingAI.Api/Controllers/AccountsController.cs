@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 using BankingAI.Api.Errors;
 using BankingAI.Api.Security;
 using BankingAI.Application.Accounts;
+using BankingAI.Application.Accounts.Commands;
+using BankingAI.Application.Cqrs;
 using BankingAI.Data.Validation;
 using BankingAI.Hosting.Security;
 using Microsoft.AspNetCore.Mvc;
@@ -47,7 +49,8 @@ public sealed record CreateAccountRequest : IValidatableObject
 /// </summary>
 [ApiController]
 [Route("api/accounts")]
-public sealed class AccountsController(IAccountReadService accounts, IAccountWriteService accountWriter) : ControllerBase
+public sealed class AccountsController(
+    IAccountReadService accounts, ICommandHandler<OpenAccountCommand, AccountWriteResult> openAccount) : ControllerBase
 {
     /// <summary>
     /// <c>GET /api/accounts</c>: every account of the customer as a plain array, oldest first; <c>[]</c> when
@@ -76,8 +79,8 @@ public sealed class AccountsController(IAccountReadService accounts, IAccountWri
         [FromHeader(Name = ApiProblems.IdempotencyKeyHeader)] string? idempotencyKey, CancellationToken cancellationToken)
     {
         // The key is optional here (decision 2-A): a duplicate empty account is harmless, a duplicate payment is not.
-        var result = await accountWriter.CreateAsync(
-            User.GetCustomerId(), new NewAccount(request.AccountName, request.CurrencyCode), idempotencyKey, cancellationToken);
+        var result = await openAccount.HandleAsync(
+            new OpenAccountCommand(User.GetCustomerId(), request.AccountName, request.CurrencyCode, idempotencyKey), cancellationToken);
         if (result.Replayed)
             Response.Headers[ApiProblems.ReplayedHeader] = "true";
         return CreatedAtAction(nameof(GetAsync), new { id = result.Account.Id }, result.Account);

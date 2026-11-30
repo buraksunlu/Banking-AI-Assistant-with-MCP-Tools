@@ -29,7 +29,7 @@ paths:
 - Bakiye mantığı `TransactionWriter.ApplyBalanceDeltaAsync` içinde ortaktır. Bakiye 0'ın altına ya da para üst
   sınırının üstüne çıkacaksa `BalanceLimitException` (InvalidOperationException'dan türer) atılır ve hiçbir şey
   yazılmaz; API bunu 409'a çevirir. Ön bakiye kontrolü yapılmaz: tek karar veren atomik güncellemedir.
-- API'den yazma: `Application/Transactions/TransactionWriteService` (`ITransactionWriteService`; yalnız Purchase/Salary,
+- API'den yazma: `Application/Transactions/Commands/AddTransaction` (`AddTransactionHandler`, CQRS komutu; yalnız Purchase/Salary,
   yön türden, para birimi hesaptan, zaman `TimeProvider`'dan; Business hesap da kabul edilir — kullanıcı kararı 3-B).
   Saat entity kurulmadan **önce** okunur: entity'nin `CreatedAt` varsayılanı kurulurken alınır ve yazıcı
   `OccurredAt > CreatedAt`'i reddeder. LLM/MCP'ye yazma verilmez. `Idempotency-Key` (API-12) işlem eklemede zorunlu,

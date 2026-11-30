@@ -1,5 +1,5 @@
 using BankingAI.Application.Analytics;
-using BankingAI.Application.Transactions;
+using BankingAI.Application.Transactions.Commands;
 using BankingAI.Data;
 using BankingAI.Data.Enums;
 using Xunit;
@@ -19,8 +19,8 @@ public sealed class AllTimeBoundaryTests
         await using var db = new BankingDbContext();
         var clock = new FixedTimeProvider(at);
         var reader = new TransactionSearchService(db, new PeriodResolver(clock));
-        await new TransactionWriteService(db, new PeriodResolver(clock), clock, reader).CreateAsync(customerId, accountId,
-            new NewTransaction(TransactionKind.Salary, amount, "API-17 test", null), Guid.NewGuid().ToString());
+        await new AddTransactionHandler(db, new PeriodResolver(clock), clock, reader).HandleAsync(new AddTransactionCommand(
+            customerId, accountId, TransactionKind.Salary, amount, "API-17 test", null, Guid.NewGuid().ToString()));
     }
 
     [Fact]

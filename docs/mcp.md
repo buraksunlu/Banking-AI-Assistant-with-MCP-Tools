@@ -18,7 +18,7 @@ iPhone ──Bearer──► BankingAI.Api ──aynı token──► AI servisi
 | --- | --- | --- |
 | Model | Araç adları, açıklamaları, argüman şeması | Müşteri kimliği, token, SQL, yazma işlemi |
 | AI servisi | Kullanıcının token'ı (yalnız başlıkta taşır), araç sonuçları | Veritabanı, hesap kuralları |
-| MCP server | Token'daki müşteri, Application servisleri (yalnız okuma) | Yazma servisleri (DI'da kayıtlı bile değil) |
+| MCP server | Token'daki müşteri, Application servisleri (yalnız okuma) | Komut işleyicileri (DI'da kayıtlı bile değil; ARCH-01, `CommandBoundaryTests`) |
 
 ## Kararlar (kullanıcı, 19 Ekim 2026)
 
