@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using BankingAI.Application.Analytics;
+using BankingAI.Application.Cqrs;
 using BankingAI.Hosting.Security;
 using ModelContextProtocol.Server;
 
@@ -13,7 +14,8 @@ namespace BankingAI.McpServer.Tools;
 /// </summary>
 [McpServerToolType]
 public sealed class PaymentTools(
-    IHttpContextAccessor httpContext, RecurringPaymentService recurring, UpcomingPaymentService upcoming, ILogger<PaymentTools> logger)
+    IHttpContextAccessor httpContext, IQueryHandler<RecurringPaymentQuery, RecurringPayments> recurring,
+    IQueryHandler<UpcomingPaymentQuery, UpcomingPayments> upcoming, ILogger<PaymentTools> logger)
 {
     /// <summary>
     /// <c>get_recurring_payments</c>: the monthly payments of the last six months and their monthly total per currency.
@@ -22,7 +24,7 @@ public sealed class PaymentTools(
     [McpServerTool(Name = "get_recurring_payments", ReadOnly = true, Destructive = false, UseStructuredContent = true)]
     [Description("Son 6 ayda her ay düzenli tekrarlanan ödemeleri (abonelikler) ve aylık toplamlarını döndürür. Argüman almaz.")]
     public Task<RecurringPayments> GetRecurringPaymentsAsync(CancellationToken cancellationToken) =>
-        ToolErrors.RunAsync(() => recurring.GetAsync(new RecurringPaymentQuery(CustomerId), cancellationToken), logger);
+        ToolErrors.RunAsync(() => recurring.HandleAsync(new RecurringPaymentQuery(CustomerId), cancellationToken), logger);
 
     /// <summary>
     /// <c>get_upcoming_payments</c>: the recurring payments expected in the next <paramref name="days"/> days (the API's
@@ -33,7 +35,7 @@ public sealed class PaymentTools(
         + "bakılacağı, 1-31; verilmezse 30.")]
     public Task<UpcomingPayments> GetUpcomingPaymentsAsync(
         [Range(1, UpcomingPaymentService.MaximumDays)] int days = UpcomingPaymentService.DefaultDays, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => upcoming.GetAsync(new UpcomingPaymentQuery(CustomerId, days), cancellationToken), logger);
+        ToolErrors.RunAsync(() => upcoming.HandleAsync(new UpcomingPaymentQuery(CustomerId, days), cancellationToken), logger);
 
     // The customer comes from the token only (K2-A).
     private Guid CustomerId => httpContext.HttpContext!.User.GetCustomerId();

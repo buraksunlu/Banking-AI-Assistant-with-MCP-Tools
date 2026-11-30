@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using BankingAI.Data.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,8 @@ namespace BankingAI.Application.Analytics;
 /// Input of <see cref="IncomeShareService"/> (INC-01): one complete calendar month, either <see cref="PeriodKind.LastMonth"/>
 /// or a <see cref="PeriodKind.Custom"/> range from its first to its last day.
 /// </summary>
-public sealed record IncomeShareQuery(Guid CustomerId, PeriodKind Period, DateOnly? From = null, DateOnly? To = null);
+public sealed record IncomeShareQuery(Guid CustomerId, PeriodKind Period, DateOnly? From = null, DateOnly? To = null)
+    : IQuery<IncomeShare>;
 
 /// <summary>One category's spending and its share of the income base; the share is null when there is no income.</summary>
 public sealed record CategoryIncomeShare(
@@ -36,6 +38,7 @@ public sealed record IncomeShare(
 /// are never mixed. Category amounts come from <see cref="CategoryBreakdownService"/>, so they always equal the breakdown.
 /// </summary>
 public sealed class IncomeShareService(BankingDbContext db, PeriodResolver periodResolver, CategoryBreakdownService categories)
+    : IQueryHandler<IncomeShareQuery, IncomeShare>
 {
     /// <summary>Complete months averaged into the income base.</summary>
     public const int IncomeMonths = 3;
@@ -103,4 +106,9 @@ public sealed class IncomeShareService(BankingDbContext db, PeriodResolver perio
 
     private static bool IsWholeMonth(DateOnly? from, DateOnly? to) =>
         from is { Day: 1 } start && to is { } end && end == start.AddMonths(1).AddDays(-1);
+
+    /// <inheritdoc />
+    Task<IncomeShare> IQueryHandler<IncomeShareQuery, IncomeShare>.HandleAsync(
+        IncomeShareQuery query, CancellationToken cancellationToken) =>
+        GetAsync(query, cancellationToken);
 }

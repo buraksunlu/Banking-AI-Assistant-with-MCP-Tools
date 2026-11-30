@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using BankingAI.Data.Validation;
 
@@ -10,7 +11,7 @@ namespace BankingAI.Application.Analytics;
 /// </summary>
 public sealed record SavingsSimulationQuery(
     Guid CustomerId, int ReductionPercent, string? CategoryCode = null, string? Merchant = null,
-    int Months = SavingsSimulationService.DefaultMonths, Guid? AccountId = null);
+    int Months = SavingsSimulationService.DefaultMonths, Guid? AccountId = null) : IQuery<SavingsSimulation>;
 
 /// <summary>
 /// One currency's simulation. <c>MonthlyAverage</c> = <c>TotalSpent</c> / months, months without spending included;
@@ -38,6 +39,7 @@ public sealed record SavingsSimulation(
 /// monthly trend; this service only adds the savings arithmetic.
 /// </summary>
 public sealed class SavingsSimulationService(BankingDbContext db, SpendingComparisonService comparisons)
+    : IQueryHandler<SavingsSimulationQuery, SavingsSimulation>
 {
     public const int DefaultMonths = 6;
     public const int MaximumReductionPercent = 100;
@@ -88,4 +90,9 @@ public sealed class SavingsSimulationService(BankingDbContext db, SpendingCompar
         (Round(total * reductionPercent / (100m * months)), Round(total * reductionPercent * 12m / (100m * months)));
 
     private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
+    /// <inheritdoc />
+    Task<SavingsSimulation> IQueryHandler<SavingsSimulationQuery, SavingsSimulation>.HandleAsync(
+        SavingsSimulationQuery query, CancellationToken cancellationToken) =>
+        SimulateAsync(query, cancellationToken);
 }

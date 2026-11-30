@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using BankingAI.Data.Entities;
 using BankingAI.Data.Validation;
@@ -23,7 +24,7 @@ public sealed record MerchantSpendingResult(
 
 // ANA-10: the closed set a model chooses from. All-time purchases on the customer's personal accounts; the category is
 // the latest purchase's (null: unclassified) and LastPurchaseDate is the customer's local date.
-public sealed record MerchantListQuery(Guid CustomerId, Guid? AccountId = null);
+public sealed record MerchantListQuery(Guid CustomerId, Guid? AccountId = null) : IQuery<MerchantList>;
 
 public sealed record KnownMerchant(
     string Merchant, string? CategoryCode, string CategoryDisplayName, DateOnly LastPurchaseDate, int TransactionCount);
@@ -36,6 +37,10 @@ public sealed record MerchantGroupSpending(
     ResolvedPeriod Period, IReadOnlyList<string> Merchants, IReadOnlyList<CurrencyMerchantBreakdown> Currencies);
 
 public sealed class MerchantSpendingService(BankingDbContext db, PeriodResolver periodResolver)
+    : IQueryHandler<MerchantBreakdownQuery, MerchantBreakdown>,
+      IQueryHandler<MerchantSpendingQuery, MerchantSpendingResult>,
+      IQueryHandler<MerchantListQuery, MerchantList>,
+      IQueryHandler<MerchantGroupSpendingQuery, MerchantGroupSpending>
 {
     public const int MaximumGroupSize = 20;
 
@@ -174,4 +179,34 @@ public sealed class MerchantSpendingService(BankingDbContext db, PeriodResolver 
         var chosen = purchases.Where(t => t.NormalizedMerchant != null && canonical.Contains(t.NormalizedMerchant));
         return new MerchantGroupSpending(period, canonical, await BreakdownAsync(chosen, cancellationToken));
     }
+
+    /// <inheritdoc />
+    Task<MerchantBreakdown> IQueryHandler<MerchantBreakdownQuery, MerchantBreakdown>.HandleAsync(
+        MerchantBreakdownQuery query, CancellationToken cancellationToken) =>
+        GetBreakdownAsync(query.Scope, cancellationToken);
+
+    /// <inheritdoc />
+    Task<MerchantSpendingResult> IQueryHandler<MerchantSpendingQuery, MerchantSpendingResult>.HandleAsync(
+        MerchantSpendingQuery query, CancellationToken cancellationToken) =>
+        GetSpendingAsync(query.Scope, query.Merchant, cancellationToken);
+
+    /// <inheritdoc />
+    Task<MerchantList> IQueryHandler<MerchantListQuery, MerchantList>.HandleAsync(
+        MerchantListQuery query, CancellationToken cancellationToken) =>
+        ListAsync(query, cancellationToken);
+
+    /// <inheritdoc />
+    Task<MerchantGroupSpending> IQueryHandler<MerchantGroupSpendingQuery, MerchantGroupSpending>.HandleAsync(
+        MerchantGroupSpendingQuery query, CancellationToken cancellationToken) =>
+        GetGroupSpendingAsync(query.Scope, query.Merchants, cancellationToken);
 }
+
+/// <summary>Spending per merchant over <see cref="SpendingQuery"/>'s period and accounts (ARCH-01).</summary>
+public sealed record MerchantBreakdownQuery(SpendingQuery Scope) : IQuery<MerchantBreakdown>;
+
+/// <summary>One merchant's spending; the name is matched against the customer's own merchants (ARCH-01).</summary>
+public sealed record MerchantSpendingQuery(SpendingQuery Scope, string Merchant) : IQuery<MerchantSpendingResult>;
+
+/// <summary>The spending of a group of the customer's merchants (ANA-10; ARCH-01).</summary>
+public sealed record MerchantGroupSpendingQuery(SpendingQuery Scope, IReadOnlyList<string> Merchants)
+    : IQuery<MerchantGroupSpending>;

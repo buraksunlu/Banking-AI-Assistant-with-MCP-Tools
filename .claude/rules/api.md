@@ -22,7 +22,8 @@ paths:
   (Purchase/Salary, tutar, açıklama, isteğe bağlı merchant); yön, para birimi, hesap, zaman ve kategori backend'indir.
   Request'lerde tutar ve metin kuralları `InputRules.Money`/`InputRules.Text` çağrılarak `ApiValidation.Rule` ile yeniden
   kullanılır (kopyalanmaz); `[StringLength]` yerine (DB gibi karakter sayar, NUL'u istemcinin alanında yakalar).
-  Analytics servisleri controller'a doğrudan (somut sınıf, Scoped) verilir; `TransactionsController` işlem listesini,
+  Okumalar CQRS sorgusudur (ARCH-01 PR2): her action yalnız kendi `[FromServices] IQueryHandler<XQuery, X> handler`'ını alır ve
+  `new XQuery(...)` kurar; controller'larda kurucu yok (komutlar da `[FromServices] ICommandHandler<,>`). `TransactionsController` işlem listesini,
   bütün hesaplarda filtreli aramayı (`SearchAsync`, `GET /api/transactions`, ANA-09) ve tek işlemi (`GetAsync`, API-10)
   `TransactionSearchService` ile döndürür (yeni sorgu yazma), işlem eklemeyi
   (`CreateAsync`, API-11, `POST /api/accounts/{accountId}/transactions` → 201 + Location `/api/transactions/{id}`)
@@ -31,7 +32,7 @@ paths:
   route'unu taşır. İşlem listeleri imleçle sayfalanır (API-17: `cursor` → `nextCursor`, opak `TransactionCursor`, SQL
   `(OccurredAt, Id) < (…)`; offset yok); `period=AllTime` bütün geçmiştir ve yalnız işlem listelerinde geçerlidir
   (`PeriodParameters.Resolve(…, allowAllTime: true)`; `PeriodResolver.Resolve` onu reddeder, başı `ResolveAllTime` en eski işlemden çözer). Dönem parametreleri her endpoint'te `Api/Queries/PeriodParameters` ile okunur (hata → `ArgumentException`
-  → 400); query'deki enum'lar `Api/Queries/ExactEnum` ile yalnız tam adla. `AnalyticsController` (`/api/analytics/...`, ANA-09) analytics servislerini (Scoped, somut sınıf) çağırır; dönem
+  → 400); query'deki enum'lar `Api/Queries/ExactEnum` ile yalnız tam adla. `AnalyticsController` (`/api/analytics/...`, ANA-09) sorgu işleyicilerini çağırır; dönem
   zorunlu. İş saati (`Api/Time/BusinessClock`): `BANKINGAI_DEMO_NOW` verilirse analytics dönemleri ve yeni işlem zamanı o
   ana sabitlenir; `PeriodResolver` ve `AddTransactionHandler` bunu kullanır, `TokenIssuer`/JWT gerçek `TimeProvider`'da
   kalır. Analytics API testleri `TestApi.Create((BusinessClock.DemoNowKey, BusinessClockTests.DemoNow))` ile sembolik
@@ -39,7 +40,8 @@ paths:
 - Hesap okuma `Application/Accounts`: `IAccountReadService` (kullanıcı kararı: controller'lar interface'e bağlanır;
   analytics servisleri interface'siz kalır) → `AccountReadService`. Sahiplik yine `CustomerScope`'ta; liste sırası
   `CreatedAt`, eşitse `AccountNumber`. Repository eklenmez.
-- DI (`Program.cs`): DbContext kullanan servisler **Scoped** (`AddScoped<IAccountReadService, AccountReadService>`);
+- DI: DbContext kullanan servisler **Scoped**; sorgular `AddBankingCore`'da `services.AddQuery<XQuery, X, XService>()` ile (somut sınıf
+  istek başına bir kez, arayüz ona yönlenir; `IAccountReadService` de aynı örneğe), komutlar yalnız `Program.cs`'te;
   durumsuzlar Singleton (`PeriodResolver`, `TimeProvider`, `TokenIssuer`). Singleton'a Scoped servis verilirse API açılmaz.
   Controller kalıbı: `User.GetCustomerId()` → servis → DTO; müşteri parametresi yoktur; **`try/catch` yazılmaz**.
   Başka müşterinin kaynağı olmayan kaynakla birebir aynı 404'ü alır (403 değil). GUID parametreleri `Guid id` ile

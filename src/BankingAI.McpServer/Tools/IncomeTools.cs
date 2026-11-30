@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using BankingAI.Application.Analytics;
+using BankingAI.Application.Cqrs;
 using BankingAI.Hosting.Security;
 using ModelContextProtocol.Server;
 
@@ -17,12 +18,13 @@ public enum ToolCompleteMonth
 
 /// <summary>
 /// Spending against income (INC-03): the share of the income base a complete month took (INC-01) and the rule-based saving
-/// advice of that month (INC-02), from the same Application services as the API. Services come through the constructor for
+/// advice of that month (INC-02), from the same query handlers as the API. Handlers come through the constructor for
 /// the reason given on <see cref="SpendingTools"/>.
 /// </summary>
 [McpServerToolType]
 public sealed class IncomeTools(
-    IHttpContextAccessor httpContext, IncomeShareService incomeShares, SpendingAdviceService advice, ILogger<IncomeTools> logger)
+    IHttpContextAccessor httpContext, IQueryHandler<IncomeShareQuery, IncomeShare> incomeShares,
+    IQueryHandler<SpendingAdviceQuery, SpendingAdvice> advice, ILogger<IncomeTools> logger)
 {
     private const string MonthHelp = "period: LastMonth=geçen ay.";
 
@@ -32,7 +34,7 @@ public sealed class IncomeTools(
         + "harcadım\" soruları için. " + MonthHelp)]
     public Task<IncomeShare> GetIncomeShareAsync(
         ToolCompleteMonth period, string? from = null, string? to = null, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => incomeShares.GetAsync(
+        ToolErrors.RunAsync(() => incomeShares.HandleAsync(
             new IncomeShareQuery(CustomerId, ToPeriodKind(period), ToolDate.Read(from, nameof(from)), ToolDate.Read(to, nameof(to))),
             cancellationToken), logger);
 
@@ -45,7 +47,7 @@ public sealed class IncomeTools(
         + "verir; \"nerede tasarruf edebilirim\" soruları için. " + MonthHelp)]
     public Task<SpendingAdvice> GetSpendingAdviceAsync(
         ToolCompleteMonth period, string? from = null, string? to = null, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => advice.GetAsync(
+        ToolErrors.RunAsync(() => advice.HandleAsync(
             new SpendingAdviceQuery(CustomerId, ToPeriodKind(period), ToolDate.Read(from, nameof(from)), ToolDate.Read(to, nameof(to))),
             cancellationToken), logger);
 

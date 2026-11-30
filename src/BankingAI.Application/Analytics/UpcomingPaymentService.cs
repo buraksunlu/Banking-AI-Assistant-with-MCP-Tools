@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data.Validation;
 
 namespace BankingAI.Application.Analytics;
@@ -6,7 +7,8 @@ namespace BankingAI.Application.Analytics;
 /// Input of <see cref="UpcomingPaymentService"/>: how many days ahead to look (1–31, default 30) and optionally one
 /// personal account. <c>CustomerId</c> comes from the trusted caller context.
 /// </summary>
-public sealed record UpcomingPaymentQuery(Guid CustomerId, int Days = UpcomingPaymentService.DefaultDays, Guid? AccountId = null);
+public sealed record UpcomingPaymentQuery(Guid CustomerId, int Days = UpcomingPaymentService.DefaultDays, Guid? AccountId = null)
+    : IQuery<UpcomingPayments>;
 
 /// <summary>
 /// One expected payment. Date and amount are estimates: the date is the recurring rule's next expected date (last
@@ -36,6 +38,7 @@ public sealed record UpcomingPayments(
 /// that fall into the window. No query of its own.
 /// </summary>
 public sealed class UpcomingPaymentService(RecurringPaymentService recurring)
+    : IQueryHandler<UpcomingPaymentQuery, UpcomingPayments>
 {
     public const int DefaultDays = 30;
     public const int MaximumDays = 31;
@@ -77,4 +80,9 @@ public sealed class UpcomingPaymentService(RecurringPaymentService recurring)
 
         return new UpcomingPayments(today, to, payments, totals);
     }
+
+    /// <inheritdoc />
+    Task<UpcomingPayments> IQueryHandler<UpcomingPaymentQuery, UpcomingPayments>.HandleAsync(
+        UpcomingPaymentQuery query, CancellationToken cancellationToken) =>
+        GetAsync(query, cancellationToken);
 }

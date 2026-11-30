@@ -236,8 +236,12 @@ Kaynak doğrulamasından sonra ve import'tan önce:
   - [x] PR1 komut tarafı (dal `arch-01-cqrs-commands`): `Application/Cqrs`, `OpenAccount` ve `AddTransaction` komutları, `CommandBoundaryTests`
     (Api 3, McpServer 1). Testler Application 572, Data 225, McpServer 264, Api 660; derleme 0 uyarı; 5 kasıtlı bozmanın 4'ü doğrudan yakalandı,
     "anahtar zorunlu" kontrolü `IdempotentId` ikinci katmanı yüzünden Application'da değil API mesaj testinde yakalandı.
-  - [ ] PR2 sorgu tarafı: `IQuery<T>` / `IQueryHandler<,>`; `*Query` record'ları sorgu olur, okuma servisleri işleyici arayüzünü uygular,
-    controller ve MCP araçları arayüze bağlanır; "her sorguya tek işleyici", "hiçbir sınıf hem komut hem sorgu işleyicisi değil" testleri.
+  - [x] PR2 sorgu tarafı (dal `arch-01b-cqrs-queries`; Q1-A her sorgu kendi tipi, Q2-A servisler açık arayüzle eski metoda yönlendirir,
+    Q3-B controller action'ında `[FromServices]` / MCP'de kurucu, Q4-A `AddQuery<,,>`, Q5-A `IAccountReadService` kalır): 24 sorgu
+    (14 vardı + 10 yeni: altı `SpendingQuery` sarmalayıcısı, hesap listesi/tek hesap, tek işlem, işlem içgörüsü), 16 işleyici sınıfı;
+    komut işleyicileri de action parametresine taşındı. `QueryBoundaryTests` (Api 4, McpServer 1). Testler Application 572, Data 225,
+    McpServer 265, Api 664; OpenAPI ve MCP araç şemaları birebir aynı; 0 uyarı; 5 kasıtlı bozmanın hepsi yakalandı. `ErrorResponseTests`'in
+    500 testi hatayı eski `IAccountReadService` üzerinden sokuyordu (artık çağrılmıyor) → sorgu işleyicisine taşındı, beklenenler aynı.
   - [ ] PR3 salt okunur veritabanı rolü: MCP server yalnız `SELECT` yetkili rolle bağlanır; canlıda yazma denemesi `permission denied`
     (SEC-04 kanıtı). Rol betiği DB'ye uygulanmadan önce gösterilir ve ikinci onay alınır.
 
@@ -1015,7 +1019,7 @@ kullanıcı kararıyla daha sonra ayrı iş olarak planlanabilir.
 
 ## Şu anki sonraki adım
 
-Güncelleme: 30 Kasım 2026 (ARCH-01 PR1 CQRS komut tarafı, dal `arch-01-cqrs-commands`; DEMO-06 #130 ile birleşti); önceki tarama 17 Kasım 2026 (`fin-01a-todo-readme`). Ayrıntılı
+Güncelleme: 30 Kasım 2026 (ARCH-01 PR2 CQRS sorgu tarafı, dal `arch-01b-cqrs-queries`; PR1 #131 ile birleşti); önceki tarama 17 Kasım 2026 (`fin-01a-todo-readme`). Ayrıntılı
 geçmiş `RULE.md` §29'da. 17 Kasım'dan beri: SEC-02, DEMO-01–05 (sunum, tek sahne, canlı veri), CHAT-14/15, AI-17 ve boş sonuç düzeltmesi.
 
 **Durum:** çekirdek ürün çalışıyor. iPhone → .NET sohbet kapısı → AI servisi (yerel Qwen) → salt okunur MCP server (20 araç) →

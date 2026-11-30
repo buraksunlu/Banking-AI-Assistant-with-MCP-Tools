@@ -937,6 +937,13 @@ Her önemli geliştirme sonunda mevcut proje durumunu takip et.
 Şunları güncel tut:
 
 COMPLETED
+- CQRS sorgu tarafı (ARCH-01 PR2, 30 Kasım 2026, `arch-01b-cqrs-queries`; Q1-A Q2-A Q3-B Q4-A Q5-A, docs/cqrs.md): `IQuery<T>` /
+  `IQueryHandler<TQuery,TResult>`; 24 sorgu record'u (14 vardı, 10 yeni: `SpendingSummaryQuery` vb. ortak `SpendingQuery`'yi `Scope` olarak
+  sarar; `ListAccountsQuery`, `GetAccountQuery`, `GetTransactionQuery`, `TransactionInsightQuery`). 16 servis arayüzü açık uygular ve
+  eski metoda yönlendirir (Application testleri değişmedi). `AddBankingCore`'da `AddQuery<Q,R,Servis>()` (somut sınıf istek başına bir kez).
+  Controller'larda kurucu yok: her action kendi `[FromServices]` işleyicisini alır (komutlar dahil); MCP araçları kurucudan.
+  `QueryBoundaryTests` (Api: 24 sorgu, tek işleyici, komut+sorgu aynı sınıfta değil, kayıt, tek örnek; McpServer: hepsi kayıtlı).
+  OpenAPI ve araç şemaları birebir aynı. Sırada PR3 (MCP için yalnız SELECT yetkili veritabanı rolü).
 - CQRS komut tarafı (ARCH-01 PR1, 30 Kasım 2026, `arch-01-cqrs-commands`; mentör isteği; K1-B K2-B K3-B+D K4-A K5-A K6-D K7-B, docs/cqrs.md):
   `Application/Cqrs` (`ICommand<T>`, `ICommandHandler<TCommand,TResult>`); `IAccountWriteService`/`ITransactionWriteService` yerine
   `OpenAccountCommand`/`OpenAccountHandler` ve `AddTransactionCommand`/`AddTransactionHandler` (iş mantığı aynen taşındı). Dağıtıcı yok

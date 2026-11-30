@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using BankingAI.Data.Validation;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,7 @@ public sealed record CategorySpendingDetail(
 
 /// <summary>The category detail analysis (UX-01 PR3, decision K4-A of the UX-01 design).</summary>
 public sealed class CategorySpendingService(BankingDbContext db, PeriodResolver periodResolver)
+    : IQueryHandler<CategorySpendingQuery, CategorySpendingDetail>
 {
     /// <summary>The complete months of the series; the running month is added after them.</summary>
     public const int SeriesMonths = 6;
@@ -135,4 +137,12 @@ public sealed class CategorySpendingService(BankingDbContext db, PeriodResolver 
     private static decimal? Percent(decimal part, decimal whole) => whole == 0m ? null : Round(part / whole * 100m);
 
     private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
+    /// <inheritdoc />
+    Task<CategorySpendingDetail> IQueryHandler<CategorySpendingQuery, CategorySpendingDetail>.HandleAsync(
+        CategorySpendingQuery query, CancellationToken cancellationToken) =>
+        GetAsync(query.Scope, query.CategoryCode, cancellationToken);
 }
+
+/// <summary>One category's spending in detail; <c>CategoryCode</c> must be a defined code (ARCH-01).</summary>
+public sealed record CategorySpendingQuery(SpendingQuery Scope, string CategoryCode) : IQuery<CategorySpendingDetail>;

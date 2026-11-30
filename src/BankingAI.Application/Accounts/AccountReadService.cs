@@ -1,4 +1,5 @@
 using BankingAI.Application.Analytics;
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,7 +33,8 @@ public interface IAccountReadService
 /// <see cref="IAccountReadService"/> on PostgreSQL. Ownership is decided by <see cref="CustomerScope"/>, the
 /// same rule every analytics service uses.
 /// </summary>
-public sealed class AccountReadService(BankingDbContext db, PeriodResolver periodResolver) : IAccountReadService
+public sealed class AccountReadService(BankingDbContext db, PeriodResolver periodResolver)
+    : IAccountReadService, IQueryHandler<ListAccountsQuery, IReadOnlyList<AccountDto>>, IQueryHandler<GetAccountQuery, AccountDto>
 {
     // CustomerScope needs the period resolver for its analytics entry point; account reads only use its
     // ownership check, but sharing it keeps the authorization rule in one place.
@@ -64,4 +66,20 @@ public sealed class AccountReadService(BankingDbContext db, PeriodResolver perio
             .Select(AccountDto.Projection)
             .SingleAsync(cancellationToken);
     }
+
+    /// <inheritdoc />
+    Task<IReadOnlyList<AccountDto>> IQueryHandler<ListAccountsQuery, IReadOnlyList<AccountDto>>.HandleAsync(
+        ListAccountsQuery query, CancellationToken cancellationToken) =>
+        ListAsync(query.CustomerId, cancellationToken);
+
+    /// <inheritdoc />
+    Task<AccountDto> IQueryHandler<GetAccountQuery, AccountDto>.HandleAsync(
+        GetAccountQuery query, CancellationToken cancellationToken) =>
+        GetAsync(query.CustomerId, query.AccountId, cancellationToken);
 }
+
+/// <summary>Every account of the customer, oldest first (ARCH-01).</summary>
+public sealed record ListAccountsQuery(Guid CustomerId) : IQuery<IReadOnlyList<AccountDto>>;
+
+/// <summary>One account of the customer; someone else's is exactly as missing as one that does not exist (ARCH-01).</summary>
+public sealed record GetAccountQuery(Guid CustomerId, Guid AccountId) : IQuery<AccountDto>;

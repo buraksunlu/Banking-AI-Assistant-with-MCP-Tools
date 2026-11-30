@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using BankingAI.Data.Enums;
 using BankingAI.Data.Validation;
@@ -18,7 +19,7 @@ public sealed record TransactionSearchQuery(
     string? CategoryCode = null, bool OnlyUnclassified = false, string? Merchant = null,
     int Limit = 20, string? Cursor = null,
     decimal? MinAmount = null, decimal? MaxAmount = null, string? CurrencyCode = null, AccountType? AccountType = null,
-    string? Counterparty = null);
+    string? Counterparty = null) : IQuery<TransactionSearchResult>;
 
 // ACC-01a K2-A: what the whole filtered result adds up to, per currency and direction (money out and money in are never one sum).
 public sealed record SearchTotal(string CurrencyCode, TransactionDirection Direction, int Count, decimal Amount);
@@ -38,6 +39,7 @@ public sealed record TransactionSearchResult(
     IReadOnlyList<TransactionItem> Items, IReadOnlyList<SearchTotal> Totals, CounterpartyMatch? CounterpartyMatch = null);
 
 public sealed class TransactionSearchService(BankingDbContext db, PeriodResolver periodResolver)
+    : IQueryHandler<TransactionSearchQuery, TransactionSearchResult>, IQueryHandler<GetTransactionQuery, TransactionItem>
 {
     public const int DefaultLimit = 20;
     public const int MaximumLimit = 50;
@@ -197,4 +199,17 @@ public sealed class TransactionSearchService(BankingDbContext db, PeriodResolver
             InputRules.Text(query.Counterparty, MerchantMatcher.MaximumLength, nameof(query.Counterparty));
         AmountFilter.Validate(query.MinAmount, query.MaxAmount, query.CurrencyCode);
     }
+
+    /// <inheritdoc />
+    Task<TransactionSearchResult> IQueryHandler<TransactionSearchQuery, TransactionSearchResult>.HandleAsync(
+        TransactionSearchQuery query, CancellationToken cancellationToken) =>
+        SearchAsync(query, cancellationToken);
+
+    /// <inheritdoc />
+    Task<TransactionItem> IQueryHandler<GetTransactionQuery, TransactionItem>.HandleAsync(
+        GetTransactionQuery query, CancellationToken cancellationToken) =>
+        GetAsync(query.CustomerId, query.TransactionId, cancellationToken);
 }
+
+/// <summary>One transaction of the customer; someone else's is exactly as missing as one that does not exist (ARCH-01).</summary>
+public sealed record GetTransactionQuery(Guid CustomerId, Guid TransactionId) : IQuery<TransactionItem>;

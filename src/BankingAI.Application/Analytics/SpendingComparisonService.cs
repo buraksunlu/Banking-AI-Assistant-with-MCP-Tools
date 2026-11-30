@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using BankingAI.Data.Validation;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ namespace BankingAI.Application.Analytics;
 public sealed record SpendingComparisonQuery(
     Guid CustomerId, ComparisonKind Kind = ComparisonKind.PreviousFullMonth,
     DateOnly? CurrentFrom = null, DateOnly? CurrentTo = null, DateOnly? PreviousFrom = null, DateOnly? PreviousTo = null,
-    Guid? AccountId = null);
+    Guid? AccountId = null) : IQuery<SpendingComparison>;
 
 // Change = CurrentAmount - PreviousAmount (signed).
 public sealed record CategoryChange(
@@ -24,7 +25,8 @@ public sealed record SpendingComparison(ResolvedPeriod Current, ResolvedPeriod P
 
 // CategoryCode or Merchant (not both) narrows the series; Months is the number of complete months.
 public sealed record SpendingTrendQuery(
-    Guid CustomerId, int Months = 6, string? CategoryCode = null, string? Merchant = null, Guid? AccountId = null);
+    Guid CustomerId, int Months = 6, string? CategoryCode = null, string? Merchant = null, Guid? AccountId = null)
+    : IQuery<SpendingTrend>;
 
 public sealed record MonthlySpending(int Year, int Month, bool IsPartial, decimal Amount, int TransactionCount);
 
@@ -34,6 +36,7 @@ public sealed record CurrencyTrend(string CurrencyCode, IReadOnlyList<MonthlySpe
 public sealed record SpendingTrend(IReadOnlyList<MonthWindow> Months, MerchantMatch? MerchantMatch, IReadOnlyList<CurrencyTrend> Currencies);
 
 public sealed class SpendingComparisonService(BankingDbContext db, PeriodResolver periodResolver)
+    : IQueryHandler<SpendingComparisonQuery, SpendingComparison>, IQueryHandler<SpendingTrendQuery, SpendingTrend>
 {
     private readonly PurchaseScope _scope = new(db, periodResolver);
 
@@ -147,4 +150,14 @@ public sealed class SpendingComparisonService(BankingDbContext db, PeriodResolve
 
         return new SpendingTrend(windows, merchantMatch, currencies);
     }
+
+    /// <inheritdoc />
+    Task<SpendingComparison> IQueryHandler<SpendingComparisonQuery, SpendingComparison>.HandleAsync(
+        SpendingComparisonQuery query, CancellationToken cancellationToken) =>
+        CompareAsync(query, cancellationToken);
+
+    /// <inheritdoc />
+    Task<SpendingTrend> IQueryHandler<SpendingTrendQuery, SpendingTrend>.HandleAsync(
+        SpendingTrendQuery query, CancellationToken cancellationToken) =>
+        GetMonthlyTrendAsync(query, cancellationToken);
 }

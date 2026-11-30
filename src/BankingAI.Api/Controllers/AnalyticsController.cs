@@ -1,6 +1,7 @@
 using BankingAI.Api.Queries;
 using BankingAI.Api.Security;
 using BankingAI.Application.Analytics;
+using BankingAI.Application.Cqrs;
 using BankingAI.Application.Investment;
 using BankingAI.Hosting.Security;
 using Microsoft.AspNetCore.Mvc;
@@ -8,18 +9,14 @@ using Microsoft.AspNetCore.Mvc;
 namespace BankingAI.Api.Controllers;
 
 /// <summary>
-/// The deterministic analytics of the logged-in customer (ANA-09). Every figure is computed by the analytics
-/// services; this controller only reads the query string and passes the token's customer on. A period is required
+/// The deterministic analytics of the logged-in customer (ANA-09). Every figure is computed by a query handler (ARCH-01 PR2,
+/// CQRS); each action takes only its own handler, so its signature says which query it runs. This controller only reads the
+/// query string and passes the token's customer on. A period is required
 /// (decision 3-A): either a symbolic <c>period</c> or both <c>from</c> and <c>to</c>.
 /// </summary>
 [ApiController]
 [Route("api/analytics")]
-public sealed class AnalyticsController(
-    SpendingSummaryService summaries, CategoryBreakdownService categories, MerchantSpendingService merchants,
-    SpendingComparisonService comparisons, HighestTransactionsService highest, RecurringPaymentService recurring,
-    UpcomingPaymentService upcoming, BudgetCheckService budgets, SavingsSimulationService savings, IncomeShareService incomeShares,
-    SpendingAdviceService advice, WhatIfService whatIf, CategorySpendingService categoryDetails)
-    : ControllerBase
+public sealed class AnalyticsController : ControllerBase
 {
     /// <summary>
     /// <c>GET /api/analytics/spending-summary</c>: spending (purchases only) per currency, with the unclassified part.
@@ -27,15 +24,15 @@ public sealed class AnalyticsController(
     [HttpGet("spending-summary")]
     public async Task<ActionResult<SpendingSummary>> SpendingSummaryAsync(
         [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? accountId,
-        CancellationToken cancellationToken) =>
-        Ok(await summaries.GetAsync(Spending(period, from, to, accountId), cancellationToken));
+        [FromServices] IQueryHandler<SpendingSummaryQuery, SpendingSummary> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new SpendingSummaryQuery(Spending(period, from, to, accountId)), cancellationToken));
 
     /// <summary><c>GET /api/analytics/category-breakdown</c>: spending per category and currency, largest first.</summary>
     [HttpGet("category-breakdown")]
     public async Task<ActionResult<CategoryBreakdown>> CategoryBreakdownAsync(
         [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? accountId,
-        CancellationToken cancellationToken) =>
-        Ok(await categories.GetAsync(Spending(period, from, to, accountId), cancellationToken));
+        [FromServices] IQueryHandler<CategoryBreakdownQuery, CategoryBreakdown> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new CategoryBreakdownQuery(Spending(period, from, to, accountId)), cancellationToken));
 
     /// <summary>
     /// <c>GET /api/analytics/category-spending</c>: one category's spending per currency (UX-01 PR3): the period and the one
@@ -46,16 +43,17 @@ public sealed class AnalyticsController(
     public async Task<ActionResult<CategorySpendingDetail>> CategorySpendingAsync(
         [FromQuery] string? categoryCode,
         [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? accountId,
-        CancellationToken cancellationToken) =>
+        [FromServices] IQueryHandler<CategorySpendingQuery, CategorySpendingDetail> handler, CancellationToken cancellationToken) =>
         // A missing code reaches the service's own text rule, which names the field.
-        Ok(await categoryDetails.GetAsync(Spending(period, from, to, accountId), categoryCode!, cancellationToken));
+        Ok(await handler.HandleAsync(
+            new CategorySpendingQuery(Spending(period, from, to, accountId), categoryCode!), cancellationToken));
 
     /// <summary><c>GET /api/analytics/merchant-breakdown</c>: spending per merchant and currency, largest first.</summary>
     [HttpGet("merchant-breakdown")]
     public async Task<ActionResult<MerchantBreakdown>> MerchantBreakdownAsync(
         [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? accountId,
-        CancellationToken cancellationToken) =>
-        Ok(await merchants.GetBreakdownAsync(Spending(period, from, to, accountId), cancellationToken));
+        [FromServices] IQueryHandler<MerchantBreakdownQuery, MerchantBreakdown> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new MerchantBreakdownQuery(Spending(period, from, to, accountId)), cancellationToken));
 
     /// <summary>
     /// <c>GET /api/analytics/merchant-spending</c>: spending at one merchant. The text is matched against the
@@ -65,9 +63,9 @@ public sealed class AnalyticsController(
     public async Task<ActionResult<MerchantSpendingResult>> MerchantSpendingAsync(
         [FromQuery] string? merchant,
         [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? accountId,
-        CancellationToken cancellationToken) =>
+        [FromServices] IQueryHandler<MerchantSpendingQuery, MerchantSpendingResult> handler, CancellationToken cancellationToken) =>
         // A missing merchant reaches the service's own text rule, which names the field.
-        Ok(await merchants.GetSpendingAsync(Spending(period, from, to, accountId), merchant!, cancellationToken));
+        Ok(await handler.HandleAsync(new MerchantSpendingQuery(Spending(period, from, to, accountId), merchant!), cancellationToken));
 
     /// <summary>
     /// <c>GET /api/analytics/period-comparison</c>: spending of two periods per currency, with the change and the
@@ -79,8 +77,9 @@ public sealed class AnalyticsController(
         [FromQuery] string? comparison,
         [FromQuery] DateOnly? currentFrom, [FromQuery] DateOnly? currentTo,
         [FromQuery] DateOnly? previousFrom, [FromQuery] DateOnly? previousTo,
-        [FromQuery] Guid? accountId, CancellationToken cancellationToken) =>
-        Ok(await comparisons.CompareAsync(
+        [FromQuery] Guid? accountId, [FromServices] IQueryHandler<SpendingComparisonQuery, SpendingComparison> handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
             new SpendingComparisonQuery(User.GetCustomerId(),
                 PeriodParameters.ResolveComparison(comparison, currentFrom, currentTo, previousFrom, previousTo),
                 currentFrom, currentTo, previousFrom, previousTo, accountId),
@@ -93,8 +92,8 @@ public sealed class AnalyticsController(
     [HttpGet("monthly-trend")]
     public async Task<ActionResult<SpendingTrend>> MonthlyTrendAsync(
         [FromQuery] int? months, [FromQuery] string? categoryCode, [FromQuery] string? merchant, [FromQuery] Guid? accountId,
-        CancellationToken cancellationToken) =>
-        Ok(await comparisons.GetMonthlyTrendAsync(
+        [FromServices] IQueryHandler<SpendingTrendQuery, SpendingTrend> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
             new SpendingTrendQuery(User.GetCustomerId(), PeriodParameters.TrendMonths(months), categoryCode, merchant, accountId),
             cancellationToken));
 
@@ -108,8 +107,8 @@ public sealed class AnalyticsController(
         [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? accountId,
         [FromQuery] int? limit, [FromQuery] bool? includeAllTransactions,
         [FromQuery] string? minAmount, [FromQuery] string? maxAmount, [FromQuery] string? currencyCode,
-        CancellationToken cancellationToken) =>
-        Ok(await highest.GetAsync(
+        [FromServices] IQueryHandler<HighestTransactionsQuery, HighestTransactions> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
             new HighestTransactionsQuery(User.GetCustomerId(), PeriodParameters.Resolve(period, from, to, fallback: null),
                 from, to, accountId, limit ?? HighestTransactionsService.DefaultLimit, includeAllTransactions ?? false,
                 AmountParameter.Parse(minAmount, nameof(minAmount)), AmountParameter.Parse(maxAmount, nameof(maxAmount)),
@@ -122,8 +121,9 @@ public sealed class AnalyticsController(
     /// </summary>
     [HttpGet("recurring-payments")]
     public async Task<ActionResult<RecurringPayments>> RecurringPaymentsAsync(
-        [FromQuery] Guid? accountId, CancellationToken cancellationToken) =>
-        Ok(await recurring.GetAsync(new RecurringPaymentQuery(User.GetCustomerId(), accountId), cancellationToken));
+        [FromQuery] Guid? accountId, [FromServices] IQueryHandler<RecurringPaymentQuery, RecurringPayments> handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new RecurringPaymentQuery(User.GetCustomerId(), accountId), cancellationToken));
 
     /// <summary>
     /// <c>GET /api/analytics/upcoming-payments</c>: the recurring payments expected in the next <c>days</c> days (1–31,
@@ -132,8 +132,10 @@ public sealed class AnalyticsController(
     /// </summary>
     [HttpGet("upcoming-payments")]
     public async Task<ActionResult<UpcomingPayments>> UpcomingPaymentsAsync(
-        [FromQuery] int? days, [FromQuery] Guid? accountId, CancellationToken cancellationToken) =>
-        Ok(await upcoming.GetAsync(
+        [FromQuery] int? days, [FromQuery] Guid? accountId,
+        [FromServices] IQueryHandler<UpcomingPaymentQuery, UpcomingPayments> handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
             new UpcomingPaymentQuery(User.GetCustomerId(), days ?? UpcomingPaymentService.DefaultDays, accountId), cancellationToken));
 
     /// <summary>
@@ -145,8 +147,9 @@ public sealed class AnalyticsController(
     [HttpGet("budget-check")]
     public async Task<ActionResult<BudgetCheck>> BudgetCheckAsync(
         [FromQuery] string? amount, [FromQuery] string? currencyCode, [FromQuery] string? categoryCode, [FromQuery] string? merchant,
-        [FromQuery] Guid? accountId, CancellationToken cancellationToken) =>
-        Ok(await budgets.CheckAsync(
+        [FromQuery] Guid? accountId, [FromServices] IQueryHandler<BudgetCheckQuery, BudgetCheck> handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
             new BudgetCheckQuery(User.GetCustomerId(), AmountParameter.Required(amount, nameof(amount), "Bütçe tutarı zorunlu."),
                 currencyCode, categoryCode, merchant, accountId),
             cancellationToken));
@@ -159,8 +162,9 @@ public sealed class AnalyticsController(
     [HttpGet("savings-simulation")]
     public async Task<ActionResult<SavingsSimulation>> SavingsSimulationAsync(
         [FromQuery] int? reductionPercent, [FromQuery] string? categoryCode, [FromQuery] string? merchant, [FromQuery] int? months,
-        [FromQuery] Guid? accountId, CancellationToken cancellationToken) =>
-        Ok(await savings.SimulateAsync(
+        [FromQuery] Guid? accountId, [FromServices] IQueryHandler<SavingsSimulationQuery, SavingsSimulation> handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
             new SavingsSimulationQuery(User.GetCustomerId(),
                 RequiredParameter.Value(reductionPercent, nameof(reductionPercent), "Azaltma oranı zorunlu."),
                 categoryCode, merchant, months ?? SavingsSimulationService.DefaultMonths, accountId),
@@ -173,8 +177,10 @@ public sealed class AnalyticsController(
     /// </summary>
     [HttpGet("income-share")]
     public async Task<ActionResult<IncomeShare>> IncomeShareAsync(
-        [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken) =>
-        Ok(await incomeShares.GetAsync(
+        [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        [FromServices] IQueryHandler<IncomeShareQuery, IncomeShare> handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
             new IncomeShareQuery(User.GetCustomerId(), PeriodParameters.Resolve(period, from, to, fallback: null), from, to),
             cancellationToken));
 
@@ -185,8 +191,10 @@ public sealed class AnalyticsController(
     /// </summary>
     [HttpGet("spending-advice")]
     public async Task<ActionResult<SpendingAdvice>> SpendingAdviceAsync(
-        [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken) =>
-        Ok(await advice.GetAsync(
+        [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        [FromServices] IQueryHandler<SpendingAdviceQuery, SpendingAdvice> handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
             new SpendingAdviceQuery(User.GetCustomerId(), PeriodParameters.Resolve(period, from, to, fallback: null), from, to),
             cancellationToken));
 
@@ -199,8 +207,8 @@ public sealed class AnalyticsController(
     [HttpGet("what-if/one-off")]
     public async Task<ActionResult<OneOffWhatIf>> WhatIfOneOffAsync(
         [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? categoryCode,
-        CancellationToken cancellationToken) =>
-        Ok(await whatIf.OneOffAsync(
+        [FromServices] IQueryHandler<OneOffWhatIfQuery, OneOffWhatIf> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
             new OneOffWhatIfQuery(User.GetCustomerId(), PeriodParameters.Resolve(period, from, to, fallback: null), from, to, categoryCode),
             cancellationToken));
 
@@ -214,8 +222,8 @@ public sealed class AnalyticsController(
     [HttpGet("what-if/monthly")]
     public async Task<ActionResult<MonthlyWhatIf>> WhatIfMonthlyAsync(
         [FromQuery] string? amount, [FromQuery] string? currencyCode, [FromQuery] bool? fromAdvice, [FromQuery] int? months,
-        CancellationToken cancellationToken) =>
-        Ok(await whatIf.MonthlyAsync(
+        [FromServices] IQueryHandler<MonthlyWhatIfQuery, MonthlyWhatIf> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
             new MonthlyWhatIfQuery(User.GetCustomerId(), AmountParameter.Parse(amount, nameof(amount)), currencyCode, fromAdvice == true,
                 months),
             cancellationToken));
@@ -225,8 +233,10 @@ public sealed class AnalyticsController(
     /// with the latest category and purchase date (ANA-10). This is the closed set a model chooses names from.
     /// </summary>
     [HttpGet("merchants")]
-    public async Task<ActionResult<MerchantList>> MerchantsAsync([FromQuery] Guid? accountId, CancellationToken cancellationToken) =>
-        Ok(await merchants.ListAsync(new MerchantListQuery(User.GetCustomerId(), accountId), cancellationToken));
+    public async Task<ActionResult<MerchantList>> MerchantsAsync(
+        [FromQuery] Guid? accountId, [FromServices] IQueryHandler<MerchantListQuery, MerchantList> handler, 
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new MerchantListQuery(User.GetCustomerId(), accountId), cancellationToken));
 
     /// <summary>
     /// <c>GET /api/analytics/merchant-group-spending?merchants=…&amp;merchants=…</c>: spending at 1–20 merchants chosen from
@@ -237,8 +247,10 @@ public sealed class AnalyticsController(
     public async Task<ActionResult<MerchantGroupSpending>> MerchantGroupSpendingAsync(
         [FromQuery(Name = "merchants")] string[]? names,
         [FromQuery] string? period, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? accountId,
+        [FromServices] IQueryHandler<MerchantGroupSpendingQuery, MerchantGroupSpending> handler,
         CancellationToken cancellationToken) =>
-        Ok(await merchants.GetGroupSpendingAsync(Spending(period, from, to, accountId), names ?? [], cancellationToken));
+        Ok(await handler.HandleAsync(
+            new MerchantGroupSpendingQuery(Spending(period, from, to, accountId), names ?? []), cancellationToken));
 
     // The customer comes from the token only; the period is required (no fallback).
     private SpendingQuery Spending(string? period, DateOnly? from, DateOnly? to, Guid? accountId) =>

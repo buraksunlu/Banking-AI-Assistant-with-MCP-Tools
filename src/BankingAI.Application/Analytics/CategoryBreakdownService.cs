@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +15,7 @@ public sealed record CurrencyCategoryBreakdown(
 public sealed record CategoryBreakdown(ResolvedPeriod Period, IReadOnlyList<CurrencyCategoryBreakdown> Currencies);
 
 public sealed class CategoryBreakdownService(BankingDbContext db, PeriodResolver periodResolver)
+    : IQueryHandler<CategoryBreakdownQuery, CategoryBreakdown>
 {
     private readonly PurchaseScope _scope = new(db, periodResolver);
 
@@ -53,4 +55,12 @@ public sealed class CategoryBreakdownService(BankingDbContext db, PeriodResolver
 
         return new CategoryBreakdown(period, currencies);
     }
+
+    /// <inheritdoc />
+    Task<CategoryBreakdown> IQueryHandler<CategoryBreakdownQuery, CategoryBreakdown>.HandleAsync(
+        CategoryBreakdownQuery query, CancellationToken cancellationToken) =>
+        GetAsync(query.Scope, cancellationToken);
 }
+
+/// <summary>Spending per category and currency over <see cref="SpendingQuery"/>'s period and accounts (ARCH-01).</summary>
+public sealed record CategoryBreakdownQuery(SpendingQuery Scope) : IQuery<CategoryBreakdown>;

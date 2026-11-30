@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using BankingAI.Application.Analytics;
+using BankingAI.Application.Cqrs;
 using BankingAI.Application.Investment;
 using BankingAI.Hosting.Security;
 using ModelContextProtocol.Server;
@@ -19,7 +20,9 @@ public enum ToolLiraCurrency
 /// constructor for the reason given on <see cref="SpendingTools"/>.
 /// </summary>
 [McpServerToolType]
-public sealed class InvestmentTools(IHttpContextAccessor httpContext, WhatIfService whatIf, ILogger<InvestmentTools> logger)
+public sealed class InvestmentTools(
+    IHttpContextAccessor httpContext, IQueryHandler<OneOffWhatIfQuery, OneOffWhatIf> oneOff,
+    IQueryHandler<MonthlyWhatIfQuery, MonthlyWhatIf> monthly, ILogger<InvestmentTools> logger)
 {
     /// <summary><c>what_if_one_off</c>: a period's lira spending bought on its first day as USD, EUR and gram gold, valued today.</summary>
     [McpServerTool(Name = "what_if_one_off", ReadOnly = true, Destructive = false, UseStructuredContent = true)]
@@ -29,7 +32,7 @@ public sealed class InvestmentTools(IHttpContextAccessor httpContext, WhatIfServ
     public Task<OneOffWhatIf> WhatIfOneOffAsync(
         ToolPeriod period, ToolCategory? categoryCode = null, string? from = null, string? to = null,
         CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => whatIf.OneOffAsync(
+        ToolErrors.RunAsync(() => oneOff.HandleAsync(
             new OneOffWhatIfQuery(CustomerId, Enum.Parse<PeriodKind>(period.ToString()), ToolDate.Read(from, nameof(from)),
                 ToolDate.Read(to, nameof(to)), categoryCode?.ToString()),
             cancellationToken), logger);
@@ -46,7 +49,7 @@ public sealed class InvestmentTools(IHttpContextAccessor httpContext, WhatIfServ
     public Task<MonthlyWhatIf> WhatIfMonthlyAsync(
         [Range(WhatIfMath.MinimumMonths, WhatIfMath.MaximumMonths)] int months, decimal? amount = null,
         ToolLiraCurrency? currencyCode = null, bool fromAdvice = false, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => whatIf.MonthlyAsync(
+        ToolErrors.RunAsync(() => monthly.HandleAsync(
             new MonthlyWhatIfQuery(CustomerId, amount, currencyCode?.ToString(), fromAdvice, months), cancellationToken), logger);
 
     // The customer comes from the token only (K2-A).

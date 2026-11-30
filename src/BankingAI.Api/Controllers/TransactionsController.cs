@@ -24,17 +24,16 @@ public sealed record TransactionPage(
 /// <summary>
 /// The logged-in customer's transactions: an account's list, the search over all accounts, single transactions and
 /// adding a synthetic one.
-/// Listing, filtering and ownership are done by <see cref="TransactionSearchService"/>, writing by
-/// <see cref="AddTransactionHandler"/> (a command, ARCH-01); this controller only translates HTTP.
+/// Listing, filtering and ownership are done by query handlers (<see cref="TransactionSearchService"/>,
+/// <see cref="SpendingBreakdownService"/>), writing by <see cref="AddTransactionHandler"/>, a command (ARCH-01, CQRS). Each action
+/// takes only its own handler; this controller only translates HTTP.
 /// </summary>
 /// <remarks>
 /// Each action carries its full route because the two live under different roots: a list belongs to an
 /// account, while a single transaction is addressed by its own id.
 /// </remarks>
 [ApiController]
-public sealed class TransactionsController(
-    TransactionSearchService search, ICommandHandler<AddTransactionCommand, TransactionWriteResult> addTransaction,
-    SpendingBreakdownService breakdown) : ControllerBase
+public sealed class TransactionsController : ControllerBase
 {
     /// <summary>Period used when the client gives neither a period nor dates (decision 1-B).</summary>
     public const PeriodKind DefaultPeriod = PeriodKind.Last3Months;
@@ -48,6 +47,7 @@ public sealed class TransactionsController(
     [HttpGet("api/accounts/{accountId}/transactions")]
     public async Task<ActionResult<TransactionPage>> ListAsync(
         Guid accountId,
+        [FromServices] IQueryHandler<TransactionSearchQuery, TransactionSearchResult> handler,
         [FromQuery] string? period,
         [FromQuery] DateOnly? from,
         [FromQuery] DateOnly? to,
@@ -59,7 +59,7 @@ public sealed class TransactionsController(
 
         // The limit, the cursor and date rules are the service's and the period resolver's; their errors, like a
         // missing or foreign account, are answered by ApiExceptionHandler.
-        var result = await search.SearchAsync(
+        var result = await handler.HandleAsync(
             new TransactionSearchQuery(User.GetCustomerId(), kind, from, to, accountId, Limit: limit, Cursor: cursor),
             cancellationToken);
         return Ok(new TransactionPage(result.Period, result.TotalCount, result.HasMore, result.NextCursor, result.Items));
@@ -83,6 +83,7 @@ public sealed class TransactionsController(
         [FromQuery] string? kind,
         [FromQuery] string? direction,
         [FromQuery] string? categoryCode,
+        [FromServices] IQueryHandler<TransactionSearchQuery, TransactionSearchResult> handler,
         [FromQuery] bool onlyUnclassified = false,
         [FromQuery] string? merchant = null,
         [FromQuery] int limit = TransactionSearchService.DefaultLimit,
@@ -94,7 +95,7 @@ public sealed class TransactionsController(
         [FromQuery] string? counterparty = null,
         CancellationToken cancellationToken = default) =>
         // Filter combinations, paging bounds and account ownership are the service's rules.
-        Ok(await search.SearchAsync(
+        Ok(await handler.HandleAsync(
             new TransactionSearchQuery(User.GetCustomerId(), PeriodParameters.Resolve(period, from, to, DefaultPeriod, allowAllTime: true),
                 from, to, accountId,
                 ExactEnum.Parse<TransactionKind>(kind, nameof(kind), "Purchase, Sale, Transfer, Salary veya OpeningFunding olmalı."),
@@ -118,8 +119,9 @@ public sealed class TransactionsController(
         [FromQuery] DateOnly? to,
         [FromQuery] string? categoryCode,
         [FromQuery] string? merchant,
+        [FromServices] IQueryHandler<SpendingBreakdownQuery, SpendingBreakdown> handler,
         CancellationToken cancellationToken) =>
-        Ok(await breakdown.GetAsync(
+        Ok(await handler.HandleAsync(
             new SpendingBreakdownQuery(User.GetCustomerId(), PeriodParameters.Resolve(period, from, to, null), from, to, categoryCode, merchant),
             cancellationToken));
 
@@ -129,8 +131,9 @@ public sealed class TransactionsController(
     /// says why. Another customer's transaction gets exactly the 404 of a missing one.
     /// </summary>
     [HttpGet("api/transactions/{id}/insight")]
-    public async Task<ActionResult<TransactionInsight>> InsightAsync(Guid id, CancellationToken cancellationToken) =>
-        Ok(await breakdown.InsightAsync(User.GetCustomerId(), id, cancellationToken));
+    public async Task<ActionResult<TransactionInsight>> InsightAsync(
+        Guid id, [FromServices] IQueryHandler<TransactionInsightQuery, TransactionInsight> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new TransactionInsightQuery(User.GetCustomerId(), id), cancellationToken));
 
     /// <summary>
     /// <c>GET /api/transactions/{id}</c>: one transaction of the customer, of any kind and on any of their accounts,
@@ -138,8 +141,9 @@ public sealed class TransactionsController(
     /// not a GUID is a 400.
     /// </summary>
     [HttpGet("api/transactions/{id}")]
-    public async Task<ActionResult<TransactionItem>> GetAsync(Guid id, CancellationToken cancellationToken) =>
-        Ok(await search.GetAsync(User.GetCustomerId(), id, cancellationToken));
+    public async Task<ActionResult<TransactionItem>> GetAsync(
+        Guid id, [FromServices] IQueryHandler<GetTransactionQuery, TransactionItem> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new GetTransactionQuery(User.GetCustomerId(), id), cancellationToken));
 
     /// <summary>
     /// <c>POST /api/accounts/{accountId}/transactions</c>: adds a synthetic Purchase or Salary to one of the
@@ -155,6 +159,7 @@ public sealed class TransactionsController(
     public async Task<ActionResult<TransactionItem>> CreateAsync(
         Guid accountId, CreateTransactionRequest request,
         [FromHeader(Name = ApiProblems.IdempotencyKeyHeader)] string? idempotencyKey,
+        [FromServices] ICommandHandler<AddTransactionCommand, TransactionWriteResult> addTransaction,
         CancellationToken cancellationToken)
     {
         // Required and validated by the request rules before this runs, so the values are present. The key is
