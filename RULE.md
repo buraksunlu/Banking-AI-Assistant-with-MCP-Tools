@@ -937,6 +937,13 @@ Her önemli geliştirme sonunda mevcut proje durumunu takip et.
 Şunları güncel tut:
 
 COMPLETED
+- MCP'nin salt okunur veritabanı rolü (ARCH-01 PR3, 30 Kasım 2026, `arch-01c-readonly-role`; R1-A R2-A R3-A R4-A R5-A R6-A; docs/cqrs.md
+  "Veritabanı rolü", docs/security.md): MCP `BANKINGAI_MCP_CONNECTION_STRING` ile `bankingai_reader` rolüne bağlanır
+  (`AddBankingCore(connectionStringKey)`); rol altı tabloda yalnız SELECT, varsayılan yetki yok, `CustomerCredentials` kapalı, işlemler
+  salt okunur başlar. `scripts/db-reader-role.sql|.sh` (yönetici rolü `bankingai`; uygulamanın rolü rol oluşturamaz), iki veritabanına
+  ikinci onayla uygulandı. `ReadOnlyDatabase.EnsureReadOnlyAsync`: DB cevap veriyor ve rol yazabiliyorsa MCP açılmaz.
+  `ReadOnlyDatabaseTests` 6; `LiveDatabaseGuard` MCP anahtarını da denetler; `live-env.sh` MCP bağlantısını canlıya yönlendirir.
+  ARCH-01 tamam; SEC-04'ün kod ve veritabanı katmanı kanıtlandı.
 - CQRS sorgu tarafı (ARCH-01 PR2, 30 Kasım 2026, `arch-01b-cqrs-queries`; Q1-A Q2-A Q3-B Q4-A Q5-A, docs/cqrs.md): `IQuery<T>` /
   `IQueryHandler<TQuery,TResult>`; 24 sorgu record'u (14 vardı, 10 yeni: `SpendingSummaryQuery` vb. ortak `SpendingQuery`'yi `Scope` olarak
   sarar; `ListAccountsQuery`, `GetAccountQuery`, `GetTransactionQuery`, `TransactionInsightQuery`). 16 servis arayüzü açık uygular ve

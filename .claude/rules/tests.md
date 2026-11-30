@@ -8,7 +8,11 @@ paths:
 > CLAUDE.md'den taşındı (23 Ekim 2026). Bu dosya, eşleşen bir dosya okunduğunda ya da düzenlendiğinde kendiliğinden yüklenir.
 
 RT-01: testler yalnız sabit demo DB'de çalışır; `tests/Shared/LiveDatabaseGuard.cs` (dört projeye bağlı, `[ModuleInitializer]`) adında
-`live` geçen veritabanını ilk sorgudan önce reddeder. Yeni test projesi de bu dosyayı `<Compile Include … Link>` ile bağlar.
+`live` geçen veritabanını ilk sorgudan önce reddeder (`BANKINGAI_CONNECTION_STRING` ve MCP'nin `BANKINGAI_MCP_CONNECTION_STRING`'i). Yeni
+test projesi de bu dosyayı `<Compile Include … Link>` ile bağlar. McpServer testleri salt okunur rolle çalışır (`scripts/db-reader-role.sh`).
+Bir bağımlılığı ya da ayarı ezerek hata sokan test, kod o bağımlılığı bırakınca boşa düşer (ARCH-01'de iki kez): ezilen şeyin
+hâlâ kullanıldığını kırmızıyla gör. Kasıtlı bozmadan sonra `--no-build` ile test koşarken bütün çözümü yeniden derle (tek proje
+derlemesi test klasöründeki kopyayı güncellemez).
 
 Testlerin ortak yardımcıları `tests/Shared` (`TestTokens`, `CapturedLogs`, `CommittedRowsLock`), `BankingAI.TestSupport`
 namespace'i proje dosyasında global using.

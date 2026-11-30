@@ -109,6 +109,7 @@ API (yerel, http://localhost:5248; `GET /api/health`, OpenAPI `/openapi/v1.json`
 ```sh
 dotnet run --project src/BankingAI.Api --launch-profile http
 dotnet run --project src/BankingAI.McpServer --launch-profile http   # MCP server, yalnız 127.0.0.1:5249/mcp (docs/mcp.md)
+scripts/db-reader-role.sh   # MCP'nin salt okunur DB rolü (BANKINGAI_MCP_CONNECTION_STRING); yeni tablodan sonra izin listesine ekle
 dotnet test tests/BankingAI.McpServer.Tests
 ```
 
@@ -126,7 +127,8 @@ BankingAI.Data.Tests ───────────────────�
 `ClaimsPrincipalExtensions` (`GetCustomerId`), `BankingJson` (+ `StrictEnumConverter`) ve `AddBankingCore()` (DbContext,
 saat, JWT, varsayılan token politikası, **yalnız okuma** servisleri) + `EnsureBankingCoreSettings()`. Okumalar CQRS sorgusudur (`IQuery<T>`/`IQueryHandler<,>`,
 `AddQuery<…>` ile kayıt, 24 sorgu), yazma işleri CQRS komutudur (ARCH-01, `docs/cqrs.md`): `Application/Cqrs` (`ICommand<T>`, `ICommandHandler<,>`), `Accounts/Commands/OpenAccount`,
-`Transactions/Commands/AddTransaction`; komut işleyicileri ve `TokenIssuer` yalnız API'de kayıtlıdır (`CommandBoundaryTests`, iki projede).
+`Transactions/Commands/AddTransaction`; komut işleyicileri ve `TokenIssuer` yalnız API'de kayıtlıdır (`CommandBoundaryTests`, iki projede). MCP server kendi
+`BANKINGAI_MCP_CONNECTION_STRING` bağlantısıyla salt okunur `bankingai_reader` rolüne bağlanır, yazabilen rolle açılmaz (ARCH-01 PR3).
 
 `BankingAI.Data` bir **kütüphanedir**: DbContext, entity, configuration, migration ve seed kodu.
 `BankingAI.Cli` yalnız `Program.cs`'i (migrate/show/seed komutları) taşıyan Exe'dir ve dotnet-ef'in

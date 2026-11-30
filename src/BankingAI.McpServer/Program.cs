@@ -3,13 +3,15 @@ using System.Text.Json.Serialization.Metadata;
 using BankingAI.Data;
 using BankingAI.Hosting;
 using BankingAI.Hosting.Json;
+using BankingAI.McpServer;
 using BankingAI.McpServer.Tools;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// The database, business time (BANKINGAI_DEMO_NOW), token validation, the token-by-default policy and the read-only
-// analytics services, exactly as the API sets them up (K8-A). No write service is registered here.
-builder.Services.AddBankingCore();
+// The database, business time (BANKINGAI_DEMO_NOW), token validation, the token-by-default policy and the query handlers,
+// exactly as the API sets them up (K8-A). No command handler is registered here, and the database connection is the
+// read-only role's, not the API's (ARCH-01 PR3).
+builder.Services.AddBankingCore(ReadOnlyDatabase.ConnectionStringKey);
 builder.Services.AddHttpContextAccessor();
 
 // Stateless HTTP: every call carries its own token and nothing is kept between calls. Tool results use the API's JSON
@@ -31,8 +33,9 @@ builder.Services.AddMcpServer(options => options.ServerInfo = new() { Name = "Ba
 
 var app = builder.Build();
 
-// Fail at startup with a clear message instead of on the first call.
-app.EnsureBankingCoreSettings();
+// Fail at startup with a clear message instead of on the first call, also when the connection could write.
+app.EnsureBankingCoreSettings(ReadOnlyDatabase.ConnectionStringKey);
+await ReadOnlyDatabase.EnsureReadOnlyAsync(app.Services);
 
 app.UseAuthentication();
 app.UseAuthorization();

@@ -95,7 +95,8 @@ BankingAI.Cli ──────────────────────
 
 | Değişken | Anlamı |
 | --- | --- |
-| `BANKINGAI_CONNECTION_STRING` | PostgreSQL bağlantısı |
+| `BANKINGAI_CONNECTION_STRING` | PostgreSQL bağlantısı (API, CLI) |
+| `BANKINGAI_READER_PASSWORD` / `BANKINGAI_MCP_CONNECTION_STRING` | MCP server'ın salt okunur `bankingai_reader` rolü (`openssl rand -hex 24`, sonra `scripts/db-reader-role.sh`); yazabilen rolle MCP açılmaz |
 | `BANKINGAI_JWT_SIGNING_KEY` | Token imza anahtarı; en az 32 bayt rastgele değer (`openssl rand -base64 48`). Yoksa API açılmaz |
 | `BANKINGAI_DEMO_PASSWORD_ADA` / `_DENIZ` / `_EGE` | Demo giriş şifreleri; kendi rastgele değerlerinizi üretin |
 | `BANKINGAI_DEMO_NOW` | İsteğe bağlı: iş saatini demo anına sabitler (ör. `2026-10-10T12:00:00Z`); token'lar gerçek saatte kalır |
@@ -145,6 +146,8 @@ dotnet run --project src/BankingAI.Cli -- market import gold --from 2024-11-09 -
   Elif Berlin'de, Can dükkân sahibi); `seed customers` ve `seed accounts`'tan sonra çalışır.
 - `market download` fiyatları dış kaynaktan indirir, `market import` DB'ye yazar (IMP-b'de kullanılan iki yıl).
 - `show` ilk 10 müşteriyi gösterir. Tek komutluk `seed synthetic` yoktur.
+- `scripts/db-reader-role.sh` MCP server'ın salt okunur rolünü kurar (demo ve canlı veritabanında, tekrar çalıştırılabilir;
+  ayrıntı [docs/cqrs.md](docs/cqrs.md) "Veritabanı rolü").
 - Canlı DB (RT-01): `scripts/run-live.sh` servisleri ayrı `bankingai_live` veritabanına bağlar; `simulate catch-up` canlı veriyi
   bugüne kadar yetiştirir (`scripts/live-cli.sh`). Testler canlı DB'ye bağlanmaz.
 
