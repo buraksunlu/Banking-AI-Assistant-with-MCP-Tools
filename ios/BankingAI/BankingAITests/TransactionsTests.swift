@@ -187,6 +187,18 @@ struct TransactionHistoryViewModelTests {
         #expect(!model.hasMore)
     }
 
+    // IOS-14 K3-B: a chat card shows five rows, so it asks for five; the count is still the whole result's and it never pages.
+    @Test func aPreviewAsksOnlyForItsRowsAndNeverPages() async {
+        let app = TestApp { _ in json(200, page(1...5, hasMore: true)) }
+        let model = TransactionHistoryViewModel(api: app.api)
+
+        await model.loadPreview(5)
+        await model.loadPreview(5)
+
+        #expect(app.requests.map(\.query) == ["period=AllTime&limit=5"])
+        #expect(numbers(model.items) == Array(1...5))
+    }
+
     @Test func afterTheLastPageNothingMoreIsAsked() async {
         let app = TestApp { _ in json(200, page(1...5, hasMore: false)) }
         let model = TransactionHistoryViewModel(api: app.api)

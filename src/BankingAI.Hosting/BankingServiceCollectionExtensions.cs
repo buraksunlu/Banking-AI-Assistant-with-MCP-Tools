@@ -89,6 +89,8 @@ public static class BankingServiceCollectionExtensions
         services.AddQuery<MonthlyWhatIfQuery, MonthlyWhatIf, WhatIfService>();
         services.AddQuery<SpendingBreakdownQuery, SpendingBreakdown, SpendingBreakdownService>();
         services.AddQuery<TransactionInsightQuery, TransactionInsight, SpendingBreakdownService>();
+        services.AddQuery<RoutineItemsQuery, BreakdownPage<RoutineItem>, SpendingBreakdownService>();
+        services.AddQuery<NonRoutineItemsQuery, BreakdownPage<NonRoutineItem>, SpendingBreakdownService>();
         // Not a query: a part the what-if and breakdown handlers read prices with.
         services.AddScoped<MarketPriceReader>();
         return services;

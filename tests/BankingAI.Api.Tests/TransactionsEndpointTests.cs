@@ -218,6 +218,7 @@ public sealed class TransactionsEndpointTests
     [InlineData("?limit=0")]
     [InlineData("?limit=51")]
     [InlineData("?cursor=abc")]
+    [InlineData("?cursor=bozuk")]                            // not even base64: once a 500 (IOS-14 finding)
     [InlineData("?period=AllTime&from=2026-10-01&to=2026-10-10")]
     [InlineData("?from=2026-10-01")]                         // both dates or neither
     [InlineData("?to=2026-10-10")]

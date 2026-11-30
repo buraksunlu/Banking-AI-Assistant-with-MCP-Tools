@@ -109,9 +109,9 @@ public sealed class OpenApiContractTests
             var bearer = operation["security"]?.AsArray().Any(r => r!.AsObject().ContainsKey("Bearer")) ?? false;
             Assert.True(bearer != open.Contains($"{method} {path}"), $"{method} {path}: security {bearer}");
         }
-        // 29 protected operations (INC-01 income-share, INC-02 spending-advice, INV-01 what-if/one-off and monthly, UX-01 PR3
-        // category-spending) + health and login.
-        Assert.Equal(33, Operations(document).Count());
+        // 33 protected operations (INC-01 income-share, INC-02 spending-advice, INV-01 what-if/one-off and monthly, UX-01 PR3
+        // category-spending, IOS-14 the breakdown's two page routes) + health and login.
+        Assert.Equal(35, Operations(document).Count());
     }
 
     [Theory]

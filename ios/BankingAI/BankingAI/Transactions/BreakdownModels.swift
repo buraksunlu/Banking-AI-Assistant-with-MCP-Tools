@@ -60,18 +60,28 @@ struct NonRoutineItem: Decodable, Equatable, Identifiable {
     var id: UUID { transaction.id }
 }
 
+/// A group's `total` and `count` are the whole group's; `items` is its first page and `nextCursor` continues it (IOS-14), null when
+/// the page is the whole group.
 struct RoutineGroup: Decodable, Equatable {
     let total: Decimal
     let count: Int
     let items: [RoutineItem]
+    let nextCursor: String?
 }
 
 struct NonRoutineGroup: Decodable, Equatable {
     let total: Decimal
     let count: Int
     let items: [NonRoutineItem]
+    let nextCursor: String?
     let investment: BreakdownInvestment?
     let advice: [HabitAdvice]
+}
+
+/// The next rows of one group, newest first; `nextCursor` is null on the group's last page (IOS-14).
+struct BreakdownPage<Item: Decodable & Equatable>: Decodable, Equatable {
+    let items: [Item]
+    let nextCursor: String?
 }
 
 /// One currency's two groups; currencies are never added together.
@@ -103,10 +113,39 @@ struct TransactionInsight: Decodable, Equatable {
 extension APIRequest where Response == SpendingBreakdown {
     /// `GET /api/transactions/breakdown`: the same period and category or merchant a chat link names (days only for a range).
     static func breakdown(filter: TransactionFilter, criteria: TransactionCriteria) -> APIRequest<SpendingBreakdown> {
-        var query = filter.query
-        if let category = criteria.categoryCode { query.append(URLQueryItem(name: "categoryCode", value: category)) }
-        if let merchant = criteria.merchant { query.append(URLQueryItem(name: "merchant", value: merchant)) }
-        return APIRequest(method: "GET", path: "api/transactions/breakdown", query: query, body: nil, requiresToken: true)
+        APIRequest(method: "GET", path: "api/transactions/breakdown", query: breakdownQuery(filter, criteria), body: nil,
+                   requiresToken: true)
+    }
+}
+
+/// The period, category and merchant every breakdown request repeats, so a page belongs to the same breakdown.
+private func breakdownQuery(_ filter: TransactionFilter, _ criteria: TransactionCriteria) -> [URLQueryItem] {
+    var query = filter.query
+    if let category = criteria.categoryCode { query.append(URLQueryItem(name: "categoryCode", value: category)) }
+    if let merchant = criteria.merchant { query.append(URLQueryItem(name: "merchant", value: merchant)) }
+    return query
+}
+
+/// The query of a group's next page: the breakdown's own fields, the group's currency and the cursor it gave.
+private func pageQuery(_ filter: TransactionFilter, _ criteria: TransactionCriteria, currency: String, cursor: String) -> [URLQueryItem] {
+    breakdownQuery(filter, criteria) + [URLQueryItem(name: "currencyCode", value: currency), URLQueryItem(name: "cursor", value: cursor)]
+}
+
+extension APIRequest where Response == BreakdownPage<RoutineItem> {
+    /// `GET /api/transactions/breakdown/routine`: the "Rutin ve temel" rows after `cursor` (IOS-14).
+    static func routinePage(filter: TransactionFilter, criteria: TransactionCriteria, currency: String,
+                            cursor: String) -> APIRequest<BreakdownPage<RoutineItem>> {
+        APIRequest(method: "GET", path: "api/transactions/breakdown/routine",
+                   query: pageQuery(filter, criteria, currency: currency, cursor: cursor), body: nil, requiresToken: true)
+    }
+}
+
+extension APIRequest where Response == BreakdownPage<NonRoutineItem> {
+    /// `GET /api/transactions/breakdown/non-routine`: the "Rutin olmayan" rows after `cursor` (IOS-14).
+    static func nonRoutinePage(filter: TransactionFilter, criteria: TransactionCriteria, currency: String,
+                               cursor: String) -> APIRequest<BreakdownPage<NonRoutineItem>> {
+        APIRequest(method: "GET", path: "api/transactions/breakdown/non-routine",
+                   query: pageQuery(filter, criteria, currency: currency, cursor: cursor), body: nil, requiresToken: true)
     }
 }
 

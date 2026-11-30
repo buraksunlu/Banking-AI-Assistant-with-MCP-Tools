@@ -47,6 +47,13 @@ final class TransactionHistoryViewModel {
         _ = await fetch(filter, after: nextCursor, applying: false)
     }
 
+    /// Only the first `count` rows, for a preview that never pages (a chat card's first rows, IOS-14 K3-B); the count and the
+    /// period are still the whole result's.
+    func loadPreview(_ count: Int) async {
+        guard items.isEmpty, !isLoading, !isUnavailable else { return }
+        _ = await fetch(filter, after: nil, applying: false, limit: count)
+    }
+
     /// Refreshes the displayed filter from the first page, preserving rows on failure.
     func refresh() async {
         guard !isLoading, !isUnavailable else { return }
@@ -79,7 +86,8 @@ final class TransactionHistoryViewModel {
         isLoading = false
     }
 
-    private func fetch(_ selection: TransactionFilter, after cursor: String?, applying: Bool) async -> Bool {
+    private func fetch(_ selection: TransactionFilter, after cursor: String?, applying: Bool,
+                       limit: Int? = nil) async -> Bool {
         generation += 1
         let ticket = generation
         pending?.cancel()
@@ -87,7 +95,7 @@ final class TransactionHistoryViewModel {
         if applying { filterError = nil }
         else { errorMessage = nil }
         let request = APIRequest<TransactionSearchResult>.history(accountID: accountID, filter: selection, criteria: criteria,
-                                                                  limit: Self.pageSize, cursor: cursor)
+                                                                  limit: limit ?? Self.pageSize, cursor: cursor)
         let task = Task { try await api.send(request) }
         pending = task
         defer {

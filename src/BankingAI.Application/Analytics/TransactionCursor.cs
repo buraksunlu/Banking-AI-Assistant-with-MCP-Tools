@@ -32,7 +32,18 @@ public sealed record TransactionCursor(DateTimeOffset OccurredAtUtc, Guid Id)
     public static TransactionCursor Parse(string cursor, string field)
     {
         Span<byte> bytes = stackalloc byte[Length + 2];
-        if (!Base64Url.TryDecodeFromChars(cursor, bytes, out var written) || written != Length || bytes[0] != Version)
+        int written;
+        try
+        {
+            if (!Base64Url.TryDecodeFromChars(cursor, bytes, out written))
+                throw Invalid(field);
+        }
+        catch (FormatException)
+        {
+            // TryDecode still throws on text that cannot be base64url at all (a length of 4n + 1, "bozuk"): a 400, not a 500.
+            throw Invalid(field);
+        }
+        if (written != Length || bytes[0] != Version)
             throw Invalid(field);
 
         var ticks = BinaryPrimitives.ReadInt64BigEndian(bytes[1..]);

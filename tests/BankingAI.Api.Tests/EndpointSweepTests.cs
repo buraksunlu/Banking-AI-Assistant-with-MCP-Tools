@@ -27,6 +27,8 @@ public sealed class EndpointSweepTests
         ["GET api/transactions"] = ("/api/transactions?period=ThisMonth", null),
         ["GET api/transactions/{id}"] = ("/api/transactions/30000000-0000-0000-0000-000000000602", null),
         ["GET api/transactions/breakdown"] = ("/api/transactions/breakdown?period=LastMonth", null),
+        ["GET api/transactions/breakdown/routine"] = ("/api/transactions/breakdown/routine?period=LastMonth&currencyCode=TRY", null),
+        ["GET api/transactions/breakdown/non-routine"] = ("/api/transactions/breakdown/non-routine?period=LastMonth&currencyCode=TRY", null),
         ["GET api/transactions/{id}/insight"] = ("/api/transactions/30000000-0000-0000-0000-000000000602/insight", null),
         ["GET api/analytics/spending-summary"] = ("/api/analytics/spending-summary?period=ThisMonth", null),
         ["GET api/analytics/category-breakdown"] = ("/api/analytics/category-breakdown?period=ThisMonth", null),

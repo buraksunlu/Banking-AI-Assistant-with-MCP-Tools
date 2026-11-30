@@ -120,8 +120,47 @@ public sealed class TransactionsController : ControllerBase
         [FromServices] IQueryHandler<SpendingBreakdownQuery, SpendingBreakdown> handler,
         CancellationToken cancellationToken) =>
         Ok(await handler.HandleAsync(
-            new SpendingBreakdownQuery(User.GetCustomerId(), PeriodParameters.Resolve(period, from, to, null), from, to, categoryCode, merchant),
-            cancellationToken));
+            Breakdown(period, from, to, categoryCode, merchant), cancellationToken));
+
+    /// <summary>
+    /// <c>GET /api/transactions/breakdown/routine</c> (IOS-14): the next page of a currency's "Rutin ve temel" rows, after
+    /// <paramref name="cursor"/> (a group's or a page's <c>nextCursor</c>; without it the first page). The period, category and
+    /// merchant are the breakdown's own; a period longer than 31 days is a 400, its rows are the plain list's.
+    /// </summary>
+    [HttpGet("api/transactions/breakdown/routine")]
+    public async Task<ActionResult<BreakdownPage<RoutineItem>>> RoutineItemsAsync(
+        [FromQuery] string? period,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        [FromQuery] string? categoryCode,
+        [FromQuery] string? merchant,
+        [FromQuery] string? currencyCode,
+        [FromQuery] string? cursor,
+        [FromServices] IQueryHandler<RoutineItemsQuery, BreakdownPage<RoutineItem>> handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
+            new RoutineItemsQuery(Breakdown(period, from, to, categoryCode, merchant), currencyCode, cursor), cancellationToken));
+
+    /// <summary>
+    /// <c>GET /api/transactions/breakdown/non-routine</c> (IOS-14): the next page of a currency's "Rutin olmayan" rows, like
+    /// <c>breakdown/routine</c>.
+    /// </summary>
+    [HttpGet("api/transactions/breakdown/non-routine")]
+    public async Task<ActionResult<BreakdownPage<NonRoutineItem>>> NonRoutineItemsAsync(
+        [FromQuery] string? period,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        [FromQuery] string? categoryCode,
+        [FromQuery] string? merchant,
+        [FromQuery] string? currencyCode,
+        [FromQuery] string? cursor,
+        [FromServices] IQueryHandler<NonRoutineItemsQuery, BreakdownPage<NonRoutineItem>> handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(
+            new NonRoutineItemsQuery(Breakdown(period, from, to, categoryCode, merchant), currencyCode, cursor), cancellationToken));
+
+    private SpendingBreakdownQuery Breakdown(string? period, DateOnly? from, DateOnly? to, string? categoryCode, string? merchant) =>
+        new(User.GetCustomerId(), PeriodParameters.Resolve(period, from, to, null), from, to, categoryCode, merchant);
 
     /// <summary>
     /// <c>GET /api/transactions/{id}/insight</c> (DEMO-02): one transaction's routine reason and spending group and, for a non-routine

@@ -538,6 +538,16 @@ liste bağlantısı) K7-A (eski 121 vaka bozulmaz, yeni ≥ 14/16, cevap doğrul
 - [x] IOS-10 — Temel ViewModel/JSON/ağ hata testlerini yap. SwiftUI çalışıyor diye finansal hesapları mobilde yeniden yazma. (17 Kasım 2026 todo taraması: yapıldı — iOS 438 test durumu: `ChatViewModelTests`, `APIClientTests`, `LoadingStateTests` vb.; telefon hesap yapmaz.)
 - [ ] IOS-11 — *(ertelendi, K2-B 17 Kasım 2026: bitiş için şart değil; FIN-10'da sonraki aşama)* AI cevabının altında açılır "Bu cevap nasıl hesaplandı?" paneli (AI-11): kullanılan araçlar, dönem ve kapsam notları sade Türkçeyle; ham JSON gösterilmez.
 - [ ] IOS-12 — *(ertelendi, K2-B 17 Kasım 2026: bitiş için şart değil; FIN-10'da sonraki aşama)* Home ekranında içgörü kartları (INS-02/03): en fazla 4 kart, her kartta kanıt rakamları ve kaynağına giden bağlantı; AI kapalıyken şablon metin; kartlar boşsa bölüm gizlenir.
+- [x] IOS-14 — Dökümde ve sohbet kartında kaydırdıkça yükleme (30 Kasım 2026 kullanıcı isteği: "aşağı çektikçe yüklensin, hepsi
+  yüklenmesin"; dal `ios-14-paged-breakdown`; K1-B grup grup sayfa, K2-A 20 satır, K3-B kart 5 satır ister, K4-A "Tüm işlemler"
+  zaten 20'şer). Bulgu: Profil → "Tüm işlemler" API-17'den beri sayfalıydı; sohbetteki harcama bağlantısının dökümü (DEMO-02) ise
+  dönemin bütün harcamalarını tek cevapta alıyordu (canlıda Murat'ın en kalabalık ayı 101, sabit veride Selin'in Ekim 2025'i 61).
+  Döküm artık her grubun ilk 20 satırını + `nextCursor` verir (adet, toplam, yatırım ve öneriler bütün grubun); sonraki sayfalar
+  `GET /api/transactions/breakdown/routine` ve `/non-routine` (`currencyCode` + `cursor`; sunucu dönemi her sayfada yeniden sınıflandırır,
+  imleç API-17'ninki). iPhone grup başına imleç/sayfa/hata tutar, grubun sonundaki iskelet satır görününce sonraki sayfayı ister.
+  Yan bulgu: base64 bile olmayan imleç (`cursor=bozuk`) API-17'den beri iki listede 500 veriyordu → 400. Sorgu sayısı 24 → 26.
+  Testler Application 572 → 586, Api 696 → 710 (Data 225, McpServer 271), iOS 348 → 353 test (xcresult sayımı); 0 uyarı; .NET'te 6, iOS'ta 5 kasıtlı bozma
+  yakalandı. Simülatörde elle denenmedi (çalışan API eski kodla açıktı; deneme kullanıcıda).
 
 ## 14b. Arayüz kimliği: siyah, premium, sade — kullanıcı kararı 26 Ekim 2026
 
@@ -1032,7 +1042,7 @@ kullanıcı kararıyla daha sonra ayrı iş olarak planlanabilir.
 
 ## Şu anki sonraki adım
 
-Güncelleme: 30 Kasım 2026 (API-18 FluentValidation, dal `api-18-fluentvalidation`; ARCH-01 #131–#133 ile tamam); önceki tarama 17 Kasım 2026 (`fin-01a-todo-readme`). Ayrıntılı
+Güncelleme: 30 Kasım 2026 (IOS-14 dökümde kaydırdıkça yükleme, dal `ios-14-paged-breakdown`; API-18 FluentValidation; ARCH-01 #131–#133 ile tamam); önceki tarama 17 Kasım 2026 (`fin-01a-todo-readme`). Ayrıntılı
 geçmiş `RULE.md` §29'da. 17 Kasım'dan beri: SEC-02, DEMO-01–05 (sunum, tek sahne, canlı veri), CHAT-14/15, AI-17 ve boş sonuç düzeltmesi.
 
 **Durum:** çekirdek ürün çalışıyor. iPhone → .NET sohbet kapısı → AI servisi (yerel Qwen) → salt okunur MCP server (20 araç) →
