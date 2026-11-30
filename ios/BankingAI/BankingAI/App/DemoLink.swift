@@ -13,6 +13,11 @@ enum DemoLink: Equatable {
     /// The tab names a slide may use; English so the link needs no Turkish letters.
     private static let tabs: [String: AppTab] = ["home": .home, "analysis": .analysis, "assistant": .assistant, "profile": .profile]
 
+    /// A tab's name in a link, the same one the phone's events use (DemoEvents).
+    static func name(of tab: AppTab) -> String {
+        tabs.first { $0.value == tab }!.key
+    }
+
     /// Reads a link; nil for anything it does not know, so an unknown command is never guessed into a known one.
     init?(url: URL) {
         guard url.scheme == Self.scheme, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }

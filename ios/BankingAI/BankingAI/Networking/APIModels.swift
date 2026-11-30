@@ -43,7 +43,8 @@ enum AssistantReplyType: String, Decodable {
 }
 
 /// Reply of `POST /api/assistant/messages`. The API also sends the tools and figures used; the app does not show them yet
-/// (IOS-11, decision AI-08 K13-A), so they are not decoded. `suggestions` are the questions to offer under the answer
+/// (IOS-11, decision AI-08 K13-A), so of the tools only the names are read, for the presentation's events (DEMO-05 PR4, K2-B;
+/// the arguments may hold the user's own words), and the figures not at all. `suggestions` are the questions to offer under the answer
 /// (CHAT-06); required, so a reply without them is a contract mismatch rather than "none" (K6-A). `links` are the buttons
 /// under the answer (CHAT-07): required as a list too, but one link this app cannot read is dropped, not the whole answer
 /// (CHAT-07 K5-A), so an older app still shows what a newer API answers. `choices` are the options of a question asked back
@@ -59,8 +60,11 @@ struct AssistantReply: Decodable, Equatable {
     let inputHint: String
     let links: [AssistantLink]
     let cards: [AssistantCard]
+    let tools: [String]
 
-    private enum Keys: String, CodingKey { case type, answer, suggestions, choices, inputHint, links, cards }
+    private enum Keys: String, CodingKey { case type, answer, suggestions, choices, inputHint, links, cards, toolCalls }
+
+    private struct ToolName: Decodable { let tool: String }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Keys.self)
@@ -71,6 +75,7 @@ struct AssistantReply: Decodable, Equatable {
         inputHint = try values.decode(String.self, forKey: .inputHint)
         links = try values.decode([Skippable<AssistantLink>].self, forKey: .links).compactMap(\.value)
         cards = (try values.decodeIfPresent([Skippable<AssistantCard>].self, forKey: .cards) ?? []).compactMap(\.value)
+        tools = (try values.decodeIfPresent([Skippable<ToolName>].self, forKey: .toolCalls) ?? []).compactMap(\.value?.tool)
     }
 }
 

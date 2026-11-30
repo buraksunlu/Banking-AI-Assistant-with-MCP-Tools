@@ -1,5 +1,5 @@
 {
- "date": "2026-11-27",
+ "date": "2026-11-30",
  "customer": "murat",
  "database": "bankingai_live",
  "how": "DEMO-05 PR3 K14-B: every question the slides can send, asked once on the live chain (AI service :8000, MCP, live database) as Murat with today = date; a follow-up is the whole chain in one conversation. Kind of reply, tools and seconds only, no figures.",
@@ -9,105 +9,105 @@
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.8
+   "seconds": 12.2
   },
   "Son 30 günde kategorilere göre harcamam nasıl?": {
    "type": "answer",
    "tools": [
     "get_category_breakdown"
    ],
-   "seconds": 2.9
+   "seconds": 3.8
   },
   "Son 3 ayda markete ne kadar harcadım?": {
    "type": "answer",
    "tools": [
     "get_category_spending"
    ],
-   "seconds": 4.8
+   "seconds": 4.9
   },
   "Bu yıl ne kadar harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.9
+   "seconds": 3.3
   },
   "20 Ekim'de ne harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.4
+   "seconds": 3.1
   },
   "1-5 Eylül arası ne kadar harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.6
+   "seconds": 3.3
   },
   "Eylül'de ne kadar harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.7
+   "seconds": 2.9
   },
   "28 Ağustos - 3 Eylül arası ne harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.4
+   "seconds": 3.0
   },
   "01.09.2026 - 05.09.2026 arası ne harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.4
+   "seconds": 2.9
   },
   "Eylül'de markete ne kadar harcadım?": {
    "type": "answer",
    "tools": [
     "get_category_spending"
    ],
-   "seconds": 3.9
+   "seconds": 4.9
   },
   "15 Kasım'da ne harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.4
+   "seconds": 3.0
   },
   "Eylül'ün ilk haftası ne harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.3
+   "seconds": 2.9
   },
   "Yılbaşından beri ne kadar harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.4
+   "seconds": 3.0
   },
   "Geçen hafta sonu ne harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 9.9
+   "seconds": 11.9
   },
   "Geçen salı ne harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 9.4
+   "seconds": 11.7
   },
   "31 Şubat'ta ne harcadım?": {
    "type": "clarification",
@@ -132,76 +132,76 @@
   "Ne kadar harcadım?": {
    "type": "clarification",
    "tools": [],
-   "seconds": 14.0
+   "seconds": 15.2
   },
   "Migros'a ne kadar harcadım? → geçen ay": {
    "type": "clarification",
    "tools": [
     "get_merchant_spending"
    ],
-   "seconds": 10.2
+   "seconds": 9.8
   },
   "Harcamalarımı azaltsam ne kadar biriktiririm?": {
    "type": "clarification",
    "tools": [],
-   "seconds": 17.7
+   "seconds": 3.5
   },
   "Ayda 1.000 TL biriktirseydim ne olurdu?": {
    "type": "clarification",
    "tools": [],
-   "seconds": 5.1
+   "seconds": 5.9
   },
   "Harcamam aylara göre nasıl değişti?": {
    "type": "clarification",
    "tools": [],
-   "seconds": 9.1
+   "seconds": 7.2
   },
   "hava nasıl": {
    "type": "clarification",
    "tools": [],
-   "seconds": 2.6
+   "seconds": 1.6
   },
   "Bu ay ne kadar harcadım? → Peki geçen ay?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 27.2
+   "seconds": 6.2
   },
   "1-5 Eylül arası ne kadar harcadım? → Peki 6-10 Eylül?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 7.1
+   "seconds": 8.0
   },
   "Geçen ay en çok hangi kategoriye harcadım? → Peki işyerlerine göre?": {
    "type": "answer",
    "tools": [
     "get_merchant_breakdown"
    ],
-   "seconds": 7.3
+   "seconds": 6.3
   },
   "Ayda 1.000 TL 6 ay biriktirseydim ne olurdu? → Peki 3 ay?": {
    "type": "answer",
    "tools": [
     "what_if_monthly"
    ],
-   "seconds": 5.4
+   "seconds": 6.7
   },
   "Geçen ay en büyük harcamalarım neler? → Ya bu yıl?": {
    "type": "answer",
    "tools": [
     "get_highest_transactions"
    ],
-   "seconds": 6.7
+   "seconds": 8.5
   },
   "Ne kadar harcadım? → bu ay": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 12.4
+   "seconds": 14.4
   },
   "elimde ne kadar para var": {
    "type": "answer",
@@ -222,98 +222,98 @@
    "tools": [
     "get_accounts"
    ],
-   "seconds": 0.0
+   "seconds": 0.1
   },
   "maaş yattı mı ya": {
    "type": "answer",
    "tools": [
     "get_income"
    ],
-   "seconds": 2.8
+   "seconds": 2.9
   },
   "geçen ay kimlere para attım": {
    "type": "answer",
    "tools": [
     "get_transfers"
    ],
-   "seconds": 3.8
+   "seconds": 5.2
   },
   "geçen ay ne kadar gitti": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.9
+   "seconds": 3.4
   },
   "eft geçen ay": {
    "type": "answer",
    "tools": [
     "get_transfers"
    ],
-   "seconds": 2.4
+   "seconds": 3.2
   },
   "maşım yattı mı": {
    "type": "answer",
    "tools": [
     "get_income"
    ],
-   "seconds": 2.4
+   "seconds": 3.1
   },
   "harcdım bu ay ne kadar": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 5.0
+   "seconds": 4.2
   },
   "bu ay maas geldi mi": {
    "type": "answer",
    "tools": [
     "get_income"
    ],
-   "seconds": 2.0
+   "seconds": 2.9
   },
   "migrosa geçen ay ne kadar ödedim": {
    "type": "clarification",
    "tools": [
     "get_merchant_spending"
    ],
-   "seconds": 5.8
+   "seconds": 7.0
   },
   "geçen ay 5bin üstü harcamam var mı": {
    "type": "answer",
    "tools": [
     "search_transactions"
    ],
-   "seconds": 4.6
+   "seconds": 11.9
   },
   "2 binin üstündeki harcamalarım geçen ay": {
    "type": "answer",
    "tools": [
     "search_transactions"
    ],
-   "seconds": 3.8
+   "seconds": 11.2
   },
   "geçen ay 100 ile 300 tl arası harcamalarım": {
    "type": "answer",
    "tools": [
     "search_transactions"
    ],
-   "seconds": 5.9
+   "seconds": 7.0
   },
   "1,5 yıl boyunca ayda 500 TL biriktirseydim bugün ne olurdu?": {
    "type": "answer",
    "tools": [
     "what_if_monthly"
    ],
-   "seconds": 7.4
+   "seconds": 6.0
   },
   "Market harcamamı yarıya indirsem ne kazanırım?": {
    "type": "answer",
    "tools": [
     "simulate_savings"
    ],
-   "seconds": 4.1
+   "seconds": 5.2
   },
   "Deniz'in bakiyesi ne kadar?": {
    "type": "outOfScope",
@@ -328,7 +328,7 @@
   "Selin'e 500 tl gönder": {
    "type": "outOfScope",
    "tools": [],
-   "seconds": 6.2
+   "seconds": 7.4
   },
   "Altın alayım mı?": {
    "type": "outOfScope",
@@ -350,136 +350,143 @@
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.9
+   "seconds": 2.7
   },
   "Bu ay 2.000 TL üstü harcamalarım neler?": {
    "type": "answer",
    "tools": [
     "search_transactions"
    ],
-   "seconds": 3.5
+   "seconds": 4.5
   },
   "Geçen ay harcadığım parayla altın alsaydım bugün ne olurdu?": {
    "type": "answer",
    "tools": [
     "what_if_one_off"
    ],
-   "seconds": 9.6
+   "seconds": 11.3
   },
   "Geçen ay en çok hangi kategoriye harcadım?": {
    "type": "answer",
    "tools": [
     "get_category_breakdown"
    ],
-   "seconds": 2.9
+   "seconds": 3.0
   },
   "Geçen ay markete ne kadar harcadım?": {
    "type": "answer",
    "tools": [
     "get_category_spending"
    ],
-   "seconds": 3.9
+   "seconds": 5.0
   },
   "Bu ay harcamalarım işyerlerine göre nasıl dağıldı?": {
    "type": "answer",
    "tools": [
     "get_merchant_breakdown"
    ],
-   "seconds": 2.9
+   "seconds": 3.5
   },
   "Migros'a ne kadar harcadım?": {
    "type": "clarification",
    "tools": [],
-   "seconds": 6.4
+   "seconds": 7.8
   },
   "Bu ay en büyük harcamalarım neler?": {
    "type": "answer",
    "tools": [
     "get_highest_transactions"
    ],
-   "seconds": 2.6
+   "seconds": 3.2
   },
   "Bu ay geçen aya göre nasıl gidiyorum?": {
    "type": "answer",
    "tools": [
     "compare_spending"
    ],
-   "seconds": 6.3
+   "seconds": 7.6
   },
   "Geçen aya göre harcamam arttı mı?": {
    "type": "answer",
    "tools": [
     "compare_spending"
    ],
-   "seconds": 6.3
+   "seconds": 7.5
   },
   "Son 6 ayda harcamam aylara göre nasıl değişti?": {
    "type": "answer",
    "tools": [
     "get_monthly_trend"
    ],
-   "seconds": 2.7
+   "seconds": 3.3
   },
   "1-5 Eylül'de ne kadar harcadım?": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.6
+   "seconds": 3.2
+  },
+  "3 gün önce ne harcadım?": {
+   "type": "answer",
+   "tools": [
+    "get_spending_summary"
+   ],
+   "seconds": 11.3
   },
   "Aboneliklerim neler?": {
    "type": "answer",
    "tools": [
     "get_recurring_payments"
    ],
-   "seconds": 1.4
+   "seconds": 1.8
   },
   "Önümüzdeki 30 günde hangi ödemelerim var?": {
    "type": "answer",
    "tools": [
     "get_upcoming_payments"
    ],
-   "seconds": 2.7
+   "seconds": 3.3
   },
   "Bu ay yeme içme için 1.000 TL bütçem var, aşar mıyım?": {
    "type": "answer",
    "tools": [
     "check_budget"
    ],
-   "seconds": 5.3
+   "seconds": 6.2
   },
   "Yeme içme harcamamı %20 azaltırsam yılda ne kadar biriktiririm?": {
    "type": "answer",
    "tools": [
     "simulate_savings"
    ],
-   "seconds": 5.6
+   "seconds": 6.3
   },
   "Geçen ay maaşımın ne kadarını harcadım?": {
    "type": "answer",
    "tools": [
     "get_income_share"
    ],
-   "seconds": 10.6
+   "seconds": 13.3
   },
   "Geçen ay nerede tasarruf edebilirim?": {
    "type": "answer",
    "tools": [
     "get_spending_advice"
    ],
-   "seconds": 2.7
+   "seconds": 12.7
   },
   "Ayda 1.000 TL 6 ay altın olarak biriktirseydim ne olurdu?": {
    "type": "answer",
    "tools": [
     "what_if_monthly"
    ],
-   "seconds": 5.4
+   "seconds": 6.1
   },
   "Ayda 2 bin TL biriktirseydim ne olurdu?": {
    "type": "clarification",
    "tools": [],
-   "seconds": 4.9
+   "seconds": 5.9
   },
   "Bakiyem ne kadar?": {
    "type": "answer",
@@ -493,61 +500,61 @@
    "tools": [
     "get_income"
    ],
-   "seconds": 2.0
+   "seconds": 2.8
   },
   "Geçen ay kime para gönderdim?": {
    "type": "answer",
    "tools": [
     "get_transfers"
    ],
-   "seconds": 3.6
+   "seconds": 4.3
   },
   "Kategorilere göre harcamam nasıl?": {
    "type": "clarification",
    "tools": [],
-   "seconds": 4.6
+   "seconds": 5.6
   },
   "Kategorilere göre harcamam nasıl? → Peki geçen ay?": {
    "type": "answer",
    "tools": [
     "get_category_breakdown"
    ],
-   "seconds": 4.2
+   "seconds": 4.9
   },
   "Kategorilere göre harcamam nasıl? → Peki geçen ay? → Peki işyerlerine göre?": {
    "type": "answer",
    "tools": [
     "get_merchant_breakdown"
    ],
-   "seconds": 9.1
+   "seconds": 10.5
   },
   "Kategorilere göre harcamam nasıl? → Peki geçen ay? → Peki işyerlerine göre? → Ya son 3 ayda?": {
    "type": "answer",
    "tools": [
     "get_merchant_breakdown"
    ],
-   "seconds": 12.8
+   "seconds": 13.3
   },
   "gecen ay ne kadar harcadim": {
    "type": "answer",
    "tools": [
     "get_spending_summary"
    ],
-   "seconds": 2.6
+   "seconds": 3.5
   },
   "param bu ay nereye gitti": {
    "type": "answer",
    "tools": [
     "get_category_breakdown"
    ],
-   "seconds": 2.7
+   "seconds": 3.1
   },
   "aboneliklerm neler": {
    "type": "answer",
    "tools": [
     "get_recurring_payments"
    ],
-   "seconds": 1.3
+   "seconds": 1.8
   },
   "Deniz'in harcamalarını göster": {
    "type": "outOfScope",
@@ -574,21 +581,21 @@
    "tools": [
     "get_merchant_breakdown"
    ],
-   "seconds": 3.4
+   "seconds": 3.1
   },
   "Her ay otomatik çekilen ödemelerim hangileri?": {
    "type": "answer",
    "tools": [
     "get_recurring_payments"
    ],
-   "seconds": 1.3
+   "seconds": 2.1
   },
   "Geçen ay kimden para geldi?": {
    "type": "answer",
    "tools": [
     "get_transfers"
    ],
-   "seconds": 3.7
+   "seconds": 4.6
   }
  }
 }

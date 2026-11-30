@@ -1,6 +1,16 @@
 import Foundation
 import Observation
 
+/// What happened to one message, for whoever watches the chat (DEMO-05 PR4, K1-A): only the kind of reply, how long it took,
+/// how many cards and the names of the tools that ran. Never the question, the answer or a figure (K2-B).
+enum ChatEvent: Equatable {
+    case sent
+    case answered(reply: AssistantReplyType, ms: Int, cards: Int, tools: [String])
+    /// The API's machine code (API-13), or one of the app's own for an error with no problem body.
+    case failed(ms: Int, code: String)
+    case stopped(ms: Int)
+}
+
 /// The chat screen's whole state and its actions (AI-08). The screen only shows it; every rule lives here, so it is tested
 /// without a screen.
 @Observable
@@ -30,9 +40,13 @@ final class ChatViewModel {
     /// The profile's Basit/Detaylı default (UX-01 PR5); shared with the profile screen.
     @ObservationIgnored private let api: APIClient
     @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private let now: () -> ContinuousClock.Instant
+    /// Told about every message; nil unless a debug build's presentation link sets it (App/MainTabView, DEMO-05 PR4).
+    @ObservationIgnored var onEvent: ((ChatEvent) -> Void)?
 
-    init(api: APIClient) {
+    init(api: APIClient, now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now }) {
         self.api = api
+        self.now = now
     }
 
     /// One message at a time: the single local model answers in turn, and the API allows ten a minute (SEC-06).
@@ -105,14 +119,20 @@ final class ChatViewModel {
         suggestions = []
         choices = []
         inputHint = ""
+        onEvent?(.sent)
+        let started = now()
         // A task of its own, so stop() can cancel exactly this request.
         let task = Task { [api] in
             do {
                 let reply = try await api.send(.assistantMessage(text))
+                self.onEvent?(.answered(reply: reply.type, ms: self.milliseconds(since: started), cards: reply.cards.count,
+                                        tools: reply.tools))
                 self.received(reply, for: id)
             } catch let error as APIError {
+                self.report(error, since: started)
                 self.failed(error, for: id)
             } catch {
+                self.report(.invalidResponse(status: 0), since: started)
                 self.failed(.invalidResponse(status: 0), for: id)
             }
         }
@@ -163,6 +183,23 @@ final class ChatViewModel {
     /// The detail screen's insight of one transaction (DEMO-02).
     func insight(for item: TransactionItem) -> TransactionInsightViewModel {
         TransactionInsightViewModel(api: api, id: item.id)
+    }
+
+    private func report(_ error: APIError, since started: ContinuousClock.Instant) {
+        guard let onEvent else { return }
+        let ms = milliseconds(since: started)
+        switch error {
+        case .cancelled: onEvent(.stopped(ms: ms))
+        case .problem(_, let code, _, _): onEvent(.failed(ms: ms, code: code))
+        case .unreachable: onEvent(.failed(ms: ms, code: "unreachable"))
+        case .invalidResponse: onEvent(.failed(ms: ms, code: "invalid_response"))
+        case .validation: onEvent(.failed(ms: ms, code: "validation_failed"))
+        }
+    }
+
+    private func milliseconds(since started: ContinuousClock.Instant) -> Int {
+        let elapsed = (now() - started).components
+        return Int(elapsed.seconds) * 1000 + Int(elapsed.attoseconds / 1_000_000_000_000_000)
     }
 
     private func failed(_ error: APIError, for id: UUID) {

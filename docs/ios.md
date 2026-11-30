@@ -957,3 +957,24 @@ Sunumda slayttaki soruya tıklanınca soru simülatördeki asistana gider. Yol: 
 - Türkçe harfler bağlantıda yüzde kodlu gelir; simülatöre yapıştırmadaki harf bozulması burada yoktur.
 - Testler `BankingAITests/DemoLinkTests.swift` (16 durum); kasıtlı bozma: kırpma, sınır, sekme, büyük harf, hepsi yakalandı.
 
+
+## iOS-af: telefondan sunuma olaylar (DEMO-05 PR4; 30 Kasım 2026)
+
+Ters yön: sunum telefonda ne olduğunu görür. Yol: `ChatViewModel.onEvent` → `App/DemoEvents` (yalnız DEBUG) → `POST
+http://127.0.0.1:7300/api/event` (`presentation/server.py`) → `GET /api/events` (SSE) → sayfada şerit, süre, sayaç ve günlük.
+
+- Olaylar (K1-A): `ChatViewModel` her mesajda `sent`, sonra `answered(reply, ms, cards, tools)`, `failed(ms, code)` ya da `stopped(ms)`
+  bildirir. Kanca her derlemede var ama varsayılan nil; yalnız DEBUG'da `MainTabView` onu `DemoEvents`'e bağlar, sürümde ağ isteği yok.
+  Bekleme sürerken düşen ikinci soru olay üretmez; "Tekrar dene" yeniden `sent` üretir. Süre `ContinuousClock` ile (testte sahte saat).
+- İçerik (K2-B): cevap türü, süre (ms), kart sayısı, araç adları ve hata kodu (API'nin `code`'u; yoksa `unreachable`,
+  `invalid_response`, `validation_failed`). Soru, cevap ve tutar için alan yok. Araç adları cevabın zaten var olan `toolCalls` alanından
+  okunur (`AssistantReply.tools`); argümanlar okunmaz, çünkü kullanıcının sözlerini (işyeri, kişi, tutar) taşıyabilir.
+- Sekme (K5-A): `selection` değişince `tab` olayı (adlar `DemoLink` ile aynı: home, analysis, assistant, profile); sayfa telefonda elle
+  açılan sekmeyi de bilir.
+- Gönderim: kısa ömürlü oturum, 1 sn zaman aşımı, sonuç beklenmez; sunucu kapalıysa olay kaybolur, sohbet etkilenmez. Sayılar sunucunun
+  sınırlarına kırpılır (en fazla 120 sn, 20 kart, 3 araç), yoksa bütün olay reddedilirdi. Gerçek iPhone'da `127.0.0.1` telefonun kendisidir,
+  olaylar sessizce düşer (yalnız simülatör için).
+- Testler `BankingAITests/ChatEventTests.swift` (7) ve `DemoEventsTests.swift` (10 durum). Kasıtlı bozma: cevap metni gövdeye eklenince,
+  durdurma hata diye bildirilince ve süre tam saniyeye yuvarlanınca testler kırıldı; olay bağlantısı DEBUG dışına alınınca sürüm derlemesi
+  tip denetiminde kırıldı (`DemoEvents` yok). Not: Release derlemesi bundan bağımsız olarak derleyicinin iyileştiricisinde `ListLoader`
+  deinit'inde çöküyor (main'de de; ayrı düzeltme).

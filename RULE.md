@@ -937,6 +937,11 @@ Her önemli geliştirme sonunda mevcut proje durumunu takip et.
 Şunları güncel tut:
 
 COMPLETED
+- Ters yön (DEMO-05 PR4, 30 Kasım 2026, `demo-05e-phone-events`; K1-A K2-B K3-A K4-B K5-A K6-A K7-A K8-A; docs/ios.md "iOS-af"): telefon
+  (yalnız DEBUG) `ChatViewModel.onEvent` → `App/DemoEvents` ile `sent` / `answered` / `failed` / `stopped` / `tab` olaylarını `server.py`
+  `POST /api/event`'e gönderir (soru, cevap, tutar alanı yok; araç adı cevabın `toolCalls`'ından, argüman yok), sayfa `GET /api/events`
+  (SSE) ile dinler: şerit cevabı bekler, süre sayar, sayaç gerçek araçlarla, günlük `L`. Telefon olay göndermediyse eski davranış. "3 gün önce"
+  Zaman slaytında; canlı deneme 91/91. Sunum testleri 56, iOS 496. DEMO-05 tamam.
 - Araç seçicide metin sınırı (AI-17, 27 Kasım 2026, `ai-17-selector-text-limit`): planlama listesi ve sözcüklerin seçtiği tek araçta 120
   karakterden sonra okuma kesilir (`chat.TEXT_LIMIT`), genel liste sınırsız. Önbellek kök nedeni (MLX önek önbelleği, sabit 8 GiB) belgede;
   bellek baskısı OPS-07'de. Araç seçimi 157/157, Python 1969.

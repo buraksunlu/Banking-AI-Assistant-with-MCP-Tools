@@ -350,6 +350,12 @@ Slaytların gönderebildiği her soru canlı zincirde Murat olarak sorulmuştur;
 ai/.venv/bin/python presentation/live_trial.py   # servisler açıkken; modeli ısıtır, her soruyu sorar, live_trial.json'ı yazar
 ```
 
+Ters yön (DEMO-05 PR4): uygulama (yalnız Debug) sohbette olanı sunuma bildirir. Şerit soru gidince AI'da bekler ve cevapla geri döner,
+telefonun altında süre sayar ("Kılavuz düşünüyor… 2,4 sn" → "Cevap · 2,1 sn · 1 kart"), sayaç cevaptaki gerçek araçlarla ilerler (telefona
+elle yazılan soru da sayılır), sağ altta son olayların günlüğü durur (`L` gizler) ve telefonda elle açılan sekme alttaki düğmelerde
+görünür. Olayda soru, cevap ve tutar yoktur; yalnız tür, süre, kart sayısı, araç adı ve hata kodu (`POST /api/event` → `GET /api/events`).
+Telefon hiç olay göndermemişse (eski derleme, Safari) şerit ve sayaç eskisi gibi düğmeyle çalışır. Ayrıntı docs/ios.md "iOS-af".
+
 Boşluk simülatörün nerede olduğuna göre çizilir; bunun için izin gerekmez. Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik'te
 **CompassPresenter** açıksa sahne simülatörü boşluğa kendisi taşır; değilse simülatörü boşluğa bir kez sürüklemek yeter. Uygulama her
 yeniden derlemede yeni imza aldığı için `present.sh` yalnız kaynak değişince derler.

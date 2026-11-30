@@ -8,10 +8,16 @@ two commands; the app reads the same two (App/DemoLink.swift) and ignores everyt
 The setup panel (DEMO-05 PR2) posts `{"start": "db"}` and the like to `/api/control`; each known command becomes
 `scripts/stage.sh <verb> <name>` with two fixed words (K8-A), one at a time, and `/api/status` reports what is running.
 
+The other way (DEMO-05 PR4): the app, in a debug build only, posts what happened in the chat to `/api/event` (sent, answered,
+failed, stopped, a tab shown) and the page follows `/api/events`. An event carries no question, answer or amount: only a type,
+a duration, counts, tool names and an error code, each checked and written out again here.
+
     python3 presentation/server.py            # http://127.0.0.1:7300
 """
 
 import json
+import queue
+import re
 import subprocess
 import sys
 import threading
@@ -36,6 +42,81 @@ CONTROLS: dict[str, frozenset[str]] = {
     "stop": frozenset({"services", "model", "all"}),
     "install": frozenset({"app"}),
 }
+
+
+# The phone's events (DEMO-05 PR4, K2-B): each type with exactly its fields, in the order they are written out again.
+REPLIES = frozenset({"answer", "clarification", "outOfScope"})
+NAME = re.compile(r"[a-z_]{1,40}")
+MAX_EVENT = 512
+# Longer than any wait the app allows (40 s); a bigger number is not a duration the phone measured.
+MAX_MS = 120_000
+MAX_CARDS = 20
+MAX_TOOLS = 3
+
+
+def _count(limit: int) -> Callable[[object], bool]:
+    # JSON true is an int to Python; a duration of "true" is not one the phone measured.
+    return lambda value: type(value) is int and 0 <= value <= limit
+
+
+def _names(value: object) -> bool:
+    return isinstance(value, list) and len(value) <= MAX_TOOLS and all(isinstance(n, str) and NAME.fullmatch(n) for n in value)
+
+
+EVENT_FIELDS: dict[str, dict[str, Callable[[object], bool]]] = {
+    "sent": {},
+    "answered": {"reply": lambda v: v in REPLIES, "ms": _count(MAX_MS), "cards": _count(MAX_CARDS), "tools": _names},
+    "failed": {"ms": _count(MAX_MS), "code": lambda v: isinstance(v, str) and NAME.fullmatch(v) is not None},
+    "stopped": {"ms": _count(MAX_MS)},
+    "tab": {"tab": lambda v: v in TABS},
+}
+
+
+def event_for(body: object) -> dict | None:
+    """The event to pass on, rebuilt from the checked fields; None for an unknown type, a missing, extra or wrong field."""
+    if not isinstance(body, dict) or not isinstance(body.get("type"), str) or body["type"] not in EVENT_FIELDS:
+        return None
+    fields = EVENT_FIELDS[body["type"]]
+    if set(body) != {"type", *fields} or not all(check(body[name]) for name, check in fields.items()):
+        return None
+    return {"type": body["type"], **{name: body[name] for name in fields}}
+
+
+class Events:
+    """The page's open streams. Every event goes to each; past the limit the oldest stream is closed, because a reloaded page
+    leaves its old one open until the next write fails, and the new page must not wait for that."""
+
+    CLOSED = object()
+
+    def __init__(self, limit: int = 4) -> None:
+        self.limit = limit
+        self.lock = threading.Lock()
+        self.queues: list[queue.Queue] = []
+
+    def listen(self) -> queue.Queue:
+        stream: queue.Queue = queue.Queue(maxsize=50)
+        with self.lock:
+            self.queues.append(stream)
+            while len(self.queues) > self.limit:
+                self.queues.pop(0).put_nowait(self.CLOSED)
+        return stream
+
+    def leave(self, stream: queue.Queue) -> None:
+        with self.lock:
+            if stream in self.queues:
+                self.queues.remove(stream)
+
+    def listeners(self) -> int:
+        with self.lock:
+            return len(self.queues)
+
+    def publish(self, event: dict) -> None:
+        with self.lock:
+            for stream in self.queues:
+                try:
+                    stream.put_nowait(event)
+                except queue.Full:
+                    pass  # a page that stopped reading misses events; the phone never waits for it
 
 
 class SimulatorError(Exception):
@@ -132,10 +213,13 @@ def open_in_simulator(url: str) -> None:
 
 
 def make_handler(open_url: Callable[[str], None], root: Path, control: Callable[[list[str]], bool] | None = None,
-                 status: Callable[[], dict] | None = None) -> type[BaseHTTPRequestHandler]:
-    """The request handler: `GET /` is the slides, `GET /api/status` the setup panel's lights, `POST /api/remote` one command
-    for the simulator and `POST /api/control` one for the stage; every other path is a 404."""
+                 status: Callable[[], dict] | None = None, events: Events | None = None,
+                 keepalive: float = 15.0) -> type[BaseHTTPRequestHandler]:
+    """The request handler: `GET /` is the slides, `GET /api/status` the setup panel's lights, `GET /api/events` the phone's
+    events as they come, `POST /api/remote` one command for the simulator, `POST /api/control` one for the stage and
+    `POST /api/event` one event from the phone; every other path is a 404."""
     page = root / "index.html"
+    events = events or Events()
     if control is None or status is None:
         stage = Stage()
         control = control or stage.start
@@ -143,6 +227,9 @@ def make_handler(open_url: Callable[[str], None], root: Path, control: Callable[
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
+            if self.path == "/api/events":
+                self.stream_events()
+                return
             if self.path == "/api/status":
                 try:
                     self.answer(200, status())
@@ -162,6 +249,9 @@ def make_handler(open_url: Callable[[str], None], root: Path, control: Callable[
             self.wfile.write(body)
 
         def do_POST(self) -> None:
+            if self.path == "/api/event":
+                self.take_event()
+                return
             if self.path not in ("/api/remote", "/api/control"):
                 self.answer(404, {"error": "Yok."})
                 return
@@ -201,6 +291,50 @@ def make_handler(open_url: Callable[[str], None], root: Path, control: Callable[
                                   else "Simülatör açık değil ya da bağlantıyı açamadı."})
                 return
             self.answer(200, {"ok": True})
+
+        def take_event(self) -> None:
+            # The phone's request has no Origin; a page that names one must be ours, so another site cannot post here.
+            origin = self.headers.get("Origin")
+            if origin is not None and origin not in ALLOWED_ORIGINS:
+                self.answer(403, {"error": "Yalnız telefon ya da sunum sayfası gönderebilir."})
+                return
+            length = int(self.headers.get("Content-Length") or 0)
+            if length <= 0 or length > MAX_EVENT:
+                self.answer(400, {"error": "Olay okunamadı."})
+                return
+            try:
+                event = event_for(json.loads(self.rfile.read(length)))
+            except ValueError:
+                event = None
+            if event is None:
+                self.answer(400, {"error": "Bilinmeyen olay."})
+                return
+            events.publish(event)
+            self.send_response(204)
+            self.end_headers()
+
+        def stream_events(self) -> None:
+            stream = events.listen()
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                while True:
+                    try:
+                        event = stream.get(timeout=keepalive)
+                    except queue.Empty:
+                        # A comment line: it keeps the connection open and finds out when the page has gone.
+                        self.wfile.write(b": keep\n\n")
+                    else:
+                        if event is Events.CLOSED:
+                            return
+                        self.wfile.write(f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode())
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            finally:
+                events.leave(stream)
 
         def answer(self, status: int, body: dict) -> None:
             data = json.dumps(body, ensure_ascii=False).encode()
