@@ -1,11 +1,9 @@
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using BankingAI.Api.Errors;
 using BankingAI.Api.Security;
 using BankingAI.Application.Accounts;
 using BankingAI.Application.Accounts.Commands;
 using BankingAI.Application.Cqrs;
-using BankingAI.Data.Validation;
 using BankingAI.Hosting.Security;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,31 +14,15 @@ namespace BankingAI.Api.Controllers;
 /// (always Personal), balance (always 0), id and creation time are set by the backend. Any other field in
 /// the JSON is a 400 instead of being silently ignored.
 /// </summary>
-/// <remarks>
-/// Properties rather than a positional record: <see cref="Validator"/> reads validation attributes from
-/// properties, while on a positional record they would sit on the constructor parameters.
-/// </remarks>
+/// <remarks>The rules are in <see cref="Validation.CreateAccountRequestValidator"/> (API-18).</remarks>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CreateAccountRequest : IValidatableObject
+public sealed record CreateAccountRequest
 {
     /// <summary>1–100 characters, not only whitespace (same rule as the database).</summary>
-    [Required(ErrorMessage = "Zorunlu alan.")]
     public string AccountName { get; init; } = "";
 
     /// <summary>Exactly one of the account currencies the database accepts; "try" is not corrected.</summary>
-    [Required(ErrorMessage = "Zorunlu alan.")]
-    [AllowedValues("TRY", "USD", "EUR", "GBP", ErrorMessage = "TRY, USD, EUR veya GBP olmalı.")]
     public string CurrencyCode { get; init; } = "";
-
-    /// <summary>
-    /// The account-name rule of the database layer, reused rather than copied: it also counts characters the
-    /// way the database does and rejects NUL.
-    /// </summary>
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
-        // A missing or blank name is already reported by [Required].
-        string.IsNullOrWhiteSpace(AccountName)
-            ? []
-            : ApiValidation.Rule(() => InputRules.Text(AccountName, 100, nameof(AccountName)), nameof(AccountName));
 }
 
 /// <summary>

@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using BankingAI.Api.Errors;
 using BankingAI.Api.Queries;
@@ -7,7 +6,6 @@ using BankingAI.Application.Analytics;
 using BankingAI.Application.Cqrs;
 using BankingAI.Application.Transactions.Commands;
 using BankingAI.Data.Enums;
-using BankingAI.Data.Validation;
 using BankingAI.Hosting.Security;
 using Microsoft.AspNetCore.Mvc;
 
@@ -178,23 +176,20 @@ public sealed class TransactionsController : ControllerBase
 /// derives direction from the kind and currency from the account, takes the account from the URL and the time
 /// from its own clock, and owns every category field; any of those in the JSON is a 400.
 /// </summary>
+/// <remarks>The rules are in <see cref="Validation.CreateTransactionRequestValidator"/> (API-18).</remarks>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CreateTransactionRequest : IValidatableObject
+public sealed record CreateTransactionRequest
 {
     /// <summary>
     /// <c>Purchase</c> (money out) or <c>Salary</c> (money in, so new zero-balance accounts can be used).
     /// Two-legged kinds (Transfer, Sale) and OpeningFunding are not accepted.
     /// </summary>
-    [Required(ErrorMessage = "Zorunlu alan.")]
-    [AllowedValues(TransactionKind.Purchase, TransactionKind.Salary, ErrorMessage = "Purchase veya Salary olmalı.")]
     public TransactionKind? Kind { get; init; }
 
     /// <summary>Positive, at most two decimals, within the money ceiling; never rounded.</summary>
-    [Required(ErrorMessage = "Zorunlu alan.")]
     public decimal? Amount { get; init; }
 
     /// <summary>The raw statement text, 1–500 characters, not only whitespace.</summary>
-    [Required(ErrorMessage = "Zorunlu alan.")]
     public string Description { get; init; } = "";
 
     /// <summary>
@@ -202,24 +197,4 @@ public sealed record CreateTransactionRequest : IValidatableObject
     /// bank's interpretation, is never taken from the client.
     /// </summary>
     public string? Merchant { get; init; }
-
-    /// <summary>
-    /// The money and text rules the database layer enforces (reused, not copied, so the API cannot drift from them
-    /// and counts characters like the database), plus the rule that spans fields.
-    /// </summary>
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-    {
-        if (Amount is { } amount)
-            foreach (var error in ApiValidation.Rule(() => InputRules.Money(amount, nameof(Amount), positive: true), nameof(Amount)))
-                yield return error;
-        // A missing or blank description is already reported by [Required].
-        if (!string.IsNullOrWhiteSpace(Description))
-            foreach (var error in ApiValidation.Rule(() => InputRules.Text(Description, 500, nameof(Description)), nameof(Description)))
-                yield return error;
-        foreach (var error in ApiValidation.Rule(() => InputRules.Text(Merchant, 150, nameof(Merchant), optional: true), nameof(Merchant)))
-            yield return error;
-
-        if (Kind == TransactionKind.Salary && Merchant is not null)
-            yield return new ValidationResult("Maaş işleminde mağaza adı olmaz.", [nameof(Merchant)]);
-    }
 }

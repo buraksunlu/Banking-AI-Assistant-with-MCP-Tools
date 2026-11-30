@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -26,23 +25,6 @@ public static class ApiValidation
         return error.ParamName is not null && error.Message.EndsWith(suffix, StringComparison.Ordinal)
             ? error.Message[..^suffix.Length]
             : error.Message;
-    }
-
-    /// <summary>
-    /// Runs a shared input rule (<c>InputRules</c>) for a request property, so a request reuses the rule the
-    /// database layer enforces instead of copying it. Returns the validation error, or none.
-    /// </summary>
-    public static IEnumerable<ValidationResult> Rule(Action rule, string member)
-    {
-        try
-        {
-            rule();
-        }
-        catch (ArgumentException error)
-        {
-            return [new ValidationResult(Message(error), [member])];
-        }
-        return [];
     }
 
     /// <summary>

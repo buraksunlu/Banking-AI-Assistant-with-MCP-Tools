@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using BankingAI.Api.Security;
 using BankingAI.Data;
 using BankingAI.Data.Security;
@@ -11,9 +10,8 @@ namespace BankingAI.Api.Controllers;
 /// <summary>
 /// Body of <c>POST /api/auth/login</c>. Both fields are required; a missing or blank one is a 400.
 /// </summary>
-public sealed record LoginRequest(
-    [Required(ErrorMessage = "Zorunlu alan.")] string Username,
-    [Required(ErrorMessage = "Zorunlu alan.")] string Password);
+/// <remarks>The rules are in <see cref="Validation.LoginRequestValidator"/> (API-18).</remarks>
+public sealed record LoginRequest(string Username, string Password);
 
 /// <summary>
 /// A successful login: the bearer token and the moment it stops being accepted.

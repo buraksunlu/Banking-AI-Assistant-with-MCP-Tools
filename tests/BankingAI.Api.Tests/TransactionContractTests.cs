@@ -1,7 +1,7 @@
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BankingAI.Api.Controllers;
+using BankingAI.Api.Validation;
 using BankingAI.Application.Analytics;
 using BankingAI.Data.Enums;
 using Xunit;
@@ -39,8 +39,9 @@ public sealed class TransactionContractTests
     private static CreateTransactionRequest Read(string json) =>
         JsonSerializer.Deserialize<CreateTransactionRequest>(json, ApiJson)!;
 
+    // API-18: the rules live in the FluentValidation validator the API runs on every body.
     private static bool IsValid(CreateTransactionRequest request) =>
-        Validator.TryValidateObject(request, new ValidationContext(request), [], validateAllProperties: true);
+        new CreateTransactionRequestValidator().Validate(request).IsValid;
 
     [Theory]
     [InlineData("""{"kind":"Purchase","amount":210.00,"description":"POS 4412 STARBUCKS KADIKOY","merchant":"Starbucks"}""")]

@@ -158,6 +158,9 @@ yaratılmamalıdır. Ham metin/JSON decimal'e çevrilirken oluşabilecek hassasi
 kaybı da giriş sözleşmesinde engellenmeli; parser'ın önceden yuvarladığı değerle
 yapılan sonradan kontrol yeterli değildir. API parsing ayrıntısı API adımındadır.
 
+API katmanında (API-18) istek gövdelerinin kuralları FluentValidation doğrulayıcılarındadır; tutar, metin ve para birimi
+kuralları yine bu belgedeki `InputRules`'tan çağrılır (`docs/api.md` "İstek doğrulama").
+
 PostgreSQL `numeric(18,2)`, fazla ondalıklı girdiyi scale'e uydurmak için
 yuvarlar; 12.345 değeri 12.35 olabilir. Sütundaki CHECK, başlangıçtaki ham değeri
 geri getiremez; örneğin aynı sütuna `Amount = round(Amount, 2)` eklemek kaybolan

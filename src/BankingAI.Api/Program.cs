@@ -5,6 +5,7 @@ using BankingAI.Api.Controllers;
 using BankingAI.Api.Errors;
 using BankingAI.Api.OpenApi;
 using BankingAI.Api.Security;
+using BankingAI.Api.Validation;
 using BankingAI.Application.Accounts.Commands;
 using BankingAI.Application.Analytics;
 using BankingAI.Application.Cqrs;
@@ -14,6 +15,7 @@ using BankingAI.Hosting;
 using BankingAI.Hosting.Json;
 using BankingAI.Hosting.Security;
 using BankingAI.Hosting.Time;
+using FluentValidation;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,9 +23,13 @@ var builder = WebApplication.CreateBuilder(args);
 // Enums travel as their exact names ("Purchase"): readable for people and for the LLM, which would otherwise have
 // to guess what 2 means. Numbers and other casings are refused as input, so nothing is silently converted.
 // Action names keep their "Async" suffix, so CreatedAtAction(nameof(GetAsync), ...) finds the action it names.
+// Request bodies are checked by FluentValidation (API-18): one filter runs each body's validator, and ASP.NET's implicit
+// "non-nullable means required" rule is switched off so the validators are the only source of field rules.
 builder.Services.AddControllers(options =>
     {
         options.SuppressAsyncSuffixInActionNames = false;
+        options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+        options.Filters.Add<RequestValidationFilter>();
         ApiValidation.UseTurkishMessages(options.ModelBindingMessageProvider);
     })
     .AddJsonOptions(options => BankingJson.Configure(options.JsonSerializerOptions))
@@ -31,6 +37,12 @@ builder.Services.AddControllers(options =>
 // A lambda, not the method group: the XML-comment source generator only intercepts this form, and without it every
 // summary silently disappears from the document.
 builder.Services.AddOpenApi(options => ApiDocument.Configure(options));
+
+// The request validators (API-18): stateless, so one instance each; RequestValidatorSweepTests checks every body has one.
+builder.Services.AddSingleton<IValidator<LoginRequest>, LoginRequestValidator>();
+builder.Services.AddSingleton<IValidator<CreateAccountRequest>, CreateAccountRequestValidator>();
+builder.Services.AddSingleton<IValidator<CreateTransactionRequest>, CreateTransactionRequestValidator>();
+builder.Services.AddSingleton<IValidator<AssistantMessageRequest>, AssistantMessageRequestValidator>();
 
 // Every error is a ProblemDetails body with a Turkish title, a machine code and a traceId (API-13). Exceptions
 // from services are mapped in one place, so controllers carry no try/catch.

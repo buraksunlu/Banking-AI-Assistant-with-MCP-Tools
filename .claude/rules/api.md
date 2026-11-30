@@ -20,8 +20,11 @@ paths:
   içeri yalnız istemcinin seçebileceği alanları taşıyan request (Api). DTO'larda `CustomerId` bulunmaz.
   İşlemin dış biçimi analytics'in `TransactionItem`'ıdır (ayrı DTO yazma). `CreateTransactionRequest` yalnız olayı taşır
   (Purchase/Salary, tutar, açıklama, isteğe bağlı merchant); yön, para birimi, hesap, zaman ve kategori backend'indir.
-  Request'lerde tutar ve metin kuralları `InputRules.Money`/`InputRules.Text` çağrılarak `ApiValidation.Rule` ile yeniden
-  kullanılır (kopyalanmaz); `[StringLength]` yerine (DB gibi karakter sayar, NUL'u istemcinin alanında yakalar).
+  İstek gövdeleri FluentValidation ile doğrulanır (API-18, docs/api.md "İstek doğrulama"): `Api/Validation/<Request>Validator`
+  (`AbstractValidator<T>`, Singleton, `Program.cs`'te açık kayıt), global `RequestValidationFilter`, istek sınıflarında attribute yok.
+  Tutar ve metin kuralları `InputRules.Money`/`Text` `.Satisfies(...)` ile, para birimi `InputRules.Currencies` `.OneOf(...)` ile yeniden
+  kullanılır (kopyalanmaz); zorunlu alan `NotEmpty/NotNull().WithMessage(RequestRules.Required)`, alan içinde `Cascade(Stop)`.
+  Belgedeki `required`/`enum` `RequestSchemas`'tan gelir. Yeni gövde → doğrulayıcı + kayıt (`RequestValidatorSweepTests` listesi).
   Okumalar CQRS sorgusudur (ARCH-01 PR2): her action yalnız kendi `[FromServices] IQueryHandler<XQuery, X> handler`'ını alır ve
   `new XQuery(...)` kurar; controller'larda kurucu yok (komutlar da `[FromServices] ICommandHandler<,>`). `TransactionsController` işlem listesini,
   bütün hesaplarda filtreli aramayı (`SearchAsync`, `GET /api/transactions`, ANA-09) ve tek işlemi (`GetAsync`, API-10)

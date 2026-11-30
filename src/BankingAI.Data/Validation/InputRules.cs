@@ -14,9 +14,12 @@ public static class InputRules
             throw new ArgumentException(reason, field);
     }
 
-    // The supported currencies, by exact code (the Accounts/Transactions CHECK constraints hold the same list).
+    // The supported currencies, by exact code (the Accounts/Transactions CHECK constraints hold the same list). The API's
+    // request validators read this list too (API-18), so a new currency is added in one place in C#.
+    public static readonly IReadOnlyList<string> Currencies = ["TRY", "USD", "EUR", "GBP"];
+
     public static void Currency(string? value, string field) =>
-        Require(value is "TRY" or "USD" or "EUR" or "GBP", field, "TRY/USD/EUR/GBP olmalı.");
+        Require(value is not null && Currencies.Contains(value), field, "TRY/USD/EUR/GBP olmalı.");
 
     public static void Money(decimal value, string field, bool positive)
     {

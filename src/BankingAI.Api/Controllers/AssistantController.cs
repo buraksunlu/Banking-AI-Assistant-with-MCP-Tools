@@ -1,10 +1,8 @@
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using BankingAI.Api.Assistant;
 using BankingAI.Api.Errors;
 using BankingAI.Api.Security;
 using BankingAI.Application.Customers;
-using BankingAI.Data.Validation;
 using BankingAI.Hosting.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -16,18 +14,10 @@ namespace BankingAI.Api.Controllers;
 /// field (for example <c>customerId</c>) is a 400.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record AssistantMessageRequest : IValidatableObject
+public sealed record AssistantMessageRequest
 {
     /// <summary>1–500 characters, not only whitespace; the same limit as the AI service.</summary>
-    [Required(ErrorMessage = "Zorunlu alan.")]
     public string Message { get; init; } = "";
-
-    /// <summary>The text rule of the database layer, reused rather than copied (counts characters, rejects NUL).</summary>
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
-        // A missing or blank message is already reported by [Required].
-        string.IsNullOrWhiteSpace(Message)
-            ? []
-            : ApiValidation.Rule(() => InputRules.Text(Message, 500, nameof(Message)), nameof(Message));
 }
 
 /// <summary>

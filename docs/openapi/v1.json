@@ -4241,6 +4241,12 @@
             "description": "1–100 characters, not only whitespace (same rule as the database)."
           },
           "currencyCode": {
+            "enum": [
+              "TRY",
+              "USD",
+              "EUR",
+              "GBP"
+            ],
             "type": "string",
             "description": "Exactly one of the account currencies the database accepts; \"try\" is not corrected."
           }
