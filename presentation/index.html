@@ -232,6 +232,16 @@
   .strip .w { flex: 1; height: 2px; background: var(--line); position: relative; overflow: hidden; min-width: 8px; }
   .strip .w.on::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--amber-2), transparent); animation: run .35s linear; }
   @keyframes run { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  /* The phone's events (DEMO-05 PR4): AI keeps glowing while the answer is on its way, and turns red when none comes. */
+  .strip .s.think { color: var(--stage); background: var(--amber); animation: think 1s ease-in-out infinite; }
+  @keyframes think { 50% { opacity: .6; box-shadow: 0 0 18px var(--amber); } }
+  .strip .s.bad { color: var(--stage); background: var(--bad); }
+  #events { position: fixed; z-index: 4; right: 26px; bottom: 64px; max-width: 440px; display: none; pointer-events: none;
+    font: 12px/1.55 ui-monospace, Menlo, monospace; color: var(--muted); background: var(--stage-2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 6px 10px; }
+  #events.has { display: block; }
+  #events b { color: var(--ink); font-weight: 600; }
+  body.hide-events #events { display: none; }
   #status { font-size: 13px; color: var(--muted); min-width: 120px; text-align: right; }
   #status.bad { color: var(--bad); }
   #status.good { color: var(--ok); }
@@ -353,7 +363,7 @@
       <div><b data-count="0" data-fixed="1">0</b>buluta giden veri</div>
     </div>
     <div class="tabs r" style="--i:5"><button class="tab" data-tab="home">Uygulamayı ana sayfaya al</button></div>
-    <p class="hint r" style="--i:6"><kbd>←</kbd> <kbd>→</kbd> gezin · <kbd>O</kbd> slayt haritası · <kbd>N</kbd> not · ▶ düğmesi soruyu simülatörde sorar · <kbd>⏎</kbd> sıradaki soru · <kbd>S</kbd> telefon slaytı izler · <kbd>H</kbd> hazırlık</p>
+    <p class="hint r" style="--i:6"><kbd>←</kbd> <kbd>→</kbd> gezin · <kbd>O</kbd> slayt haritası · <kbd>N</kbd> not · ▶ düğmesi soruyu simülatörde sorar · <kbd>⏎</kbd> sıradaki soru · <kbd>S</kbd> telefon slaytı izler · <kbd>L</kbd> telefon günlüğü · <kbd>H</kbd> hazırlık</p>
   </div>
   <aside class="notes">Solda uygulama, sağda sunum. ▶ düğmeleri soruyu gerçekten uygulamadaki asistana gönderiyor: arada hiçbir şey taklit değil. Sağ üstteki halka kaç aracı gösterdiğimi sayıyor.</aside>
 </section>
@@ -489,6 +499,7 @@
     <button class="ask" data-q="20 Ekim'de ne harcadım?"><b>20 Ekim'de ne harcadım?</b><small>Tek gün; yıl yazılmazsa en yakın geçmiş</small></button>
     <button class="ask" data-q="Eylül'ün ilk haftası ne harcadım?"><b>Eylül'ün ilk haftası ne harcadım?</b><small>Göreli tarih: model yorumlar, kod denetler</small></button>
     <button class="ask" data-q="Yılbaşından beri ne kadar harcadım?"><b>Yılbaşından beri ne kadar harcadım?</b><small>Tek ifade, tek dönem</small></button>
+    <button class="ask" data-q="3 gün önce ne harcadım?"><b>3 gün önce ne harcadım?</b><small>Göreli gün kodun takviminde; harcama yoksa "yok" der</small></button>
     <button class="ask" data-q="31 Şubat'ta ne harcadım?"><b>31 Şubat'ta ne harcadım?</b><small>Olmayan gün: modelsiz, nedenini söyler</small></button>
   </div>
 </section>
@@ -692,6 +703,8 @@
   </div>
   <span id="status" role="status" aria-live="polite"></span>
 </footer>
+
+<div id="events" aria-label="Telefonun olayları (L)"><b>Telefon</b> · <kbd>L</kbd> gizler</div>
 
 <div class="setup" id="setup" role="dialog" aria-label="Hazırlık">
   <div class="eyebrow">Hazırlık · <kbd>H</kbd> kapatır</div>
@@ -1479,8 +1492,10 @@
   }
 
   async function ask(button, event) {
+    const asked = performance.now();
     if (await remote({ ask: button.dataset.q }, button, event)) {
-      if (button.dataset.tool) { shown.add(button.dataset.tool); updateTally(); }
+      // The tally moves with the tools of the real answer (K4-B); without the phone's events, as before, with the button's.
+      expectPhone(asked, () => { if (button.dataset.tool) { shown.add(button.dataset.tool); updateTally(); } });
       if (button.dataset.ability) advance(button);
       if (button.dataset.journey) journey();
     }
@@ -1504,7 +1519,7 @@
       say(command.ask ? "Soru asistanda" : "Ekran açıldı", "good");
       phoneShows(command.ask ? "assistant" : command.tab);
       if (command.ask) showPhoneState("Soru asistanda");
-      strip();
+      if (!command.ask) strip();
       return true;
     } catch (error) {
       button?.classList.add("failed");
@@ -1513,6 +1528,96 @@
       return false;
     }
   }
+
+  // ---------- the phone's events (DEMO-05 PR4) ----------
+  // A debug build of the app posts what happened in the chat to server.py, which streams it here (K3-A): the strip waits at AI
+  // until the answer is back, the phone column counts the seconds, the tally takes the answer's tools and the log keeps the
+  // last lines. An event has no question, answer or figure in it; only a kind, a duration, counts, tool names and a code.
+  const TOOL_NAMES = new Set(TOOLS.map(tool => tool[0]));
+  const REPLIES = { answer: "cevap", clarification: "geri soru", outOfScope: "kapsam dışı" };
+  const CODES = { assistant_timeout: "zaman aşımı", assistant_unavailable: "asistan kapalı", assistant_failed: "cevap üretilemedi",
+    too_many_requests: "çok fazla mesaj", session_invalid: "oturum kapandı", unreachable: "API'ye ulaşılamıyor" };
+  const eventLog = document.getElementById("events");
+  let phoneLive = false, lastSent = -1, fallbackTimer = 0, thinkingSince = null, thinkingTick = 0;
+  const seconds = ms => `${(ms / 1000).toFixed(1).replace(".", ",")} sn`;
+
+  // A slide's question: if the phone never spoke this session (an older build, Safari without the app), the strip and the
+  // tally do what they did before; if it did but no "sent" comes, the phone dropped the question while it was still waiting.
+  function expectPhone(asked, fallback) {
+    clearTimeout(fallbackTimer);
+    if (lastSent >= asked) return;
+    fallbackTimer = setTimeout(() => {
+      if (lastSent >= asked) return;
+      if (phoneLive) { say("Telefon soruyu almadı; önceki cevap bekleniyor olabilir", "bad"); return; }
+      strip();
+      fallback();
+    }, 1500);
+  }
+
+  async function stripRun(parts) {
+    for (const p of parts) { p.classList.add("on"); await wait(140); p.classList.remove("on"); }
+  }
+
+  function logLine(text) {
+    const line = document.createElement("div");
+    line.textContent = `${new Date().toLocaleTimeString("tr-TR")} · ${text}`;
+    eventLog.appendChild(line);
+    eventLog.classList.add("has");
+    while (eventLog.children.length > 6) eventLog.children[1].remove();
+  }
+
+  function endThinking(text) {
+    clearInterval(thinkingTick);
+    thinkingSince = null;
+    showPhoneState(text);
+  }
+
+  function onPhone(event) {
+    phoneLive = true;
+    const parts = [...document.getElementById("strip").children], ai = parts[4];
+    if (event.type === "tab") {
+      phoneShows(event.tab);
+      return;
+    }
+    if (event.type === "sent") {
+      lastSent = performance.now();
+      clearInterval(thinkingTick);
+      thinkingSince = lastSent;
+      const draw = () => { if (thinkingSince !== null) phoneState.textContent = `💭 Kılavuz düşünüyor… ${seconds(performance.now() - thinkingSince)}`; };
+      draw();
+      thinkingTick = setInterval(draw, 100);
+      ai.classList.remove("bad");
+      stripRun(parts.slice(0, 4)).then(() => { if (thinkingSince !== null) ai.classList.add("think"); });
+      logLine("soru gitti");
+      return;
+    }
+    ai.classList.remove("think");
+    const took = seconds(event.ms);
+    if (event.type === "answered") {
+      const kind = REPLIES[event.reply];
+      endThinking(`${kind[0].toUpperCase()}${kind.slice(1)} · ${took}${event.cards ? ` · ${event.cards} kart` : ""}`);
+      stripRun([...parts.slice(4), ...parts.slice(0, -1).reverse()]);
+      if (event.reply === "answer") {
+        event.tools.filter(tool => TOOL_NAMES.has(tool)).forEach(tool => shown.add(tool));
+        updateTally();
+      }
+      logLine([kind, took, event.cards ? `${event.cards} kart` : "", ...event.tools].filter(Boolean).join(" · "));
+      say(`Telefonda ${kind}`, "good");
+      return;
+    }
+    const why = event.type === "stopped" ? "durduruldu" : `hata: ${CODES[event.code] || event.code}`;
+    endThinking(`${why[0].toUpperCase()}${why.slice(1)} · ${took}`);
+    if (event.type === "failed") { ai.classList.add("bad"); setTimeout(() => ai.classList.remove("bad"), 1500); }
+    logLine(`${why} · ${took}`);
+  }
+
+  if (location.protocol.startsWith("http")) {
+    // EventSource reconnects by itself when server.py restarts.
+    new EventSource("/api/events").onmessage = message => {
+      try { onPhone(JSON.parse(message.data)); } catch { /* an event this page does not know */ }
+    };
+  }
+  try { if (localStorage.getItem("compass-events") === "hidden") document.body.classList.add("hide-events"); } catch { /* storage off */ }
 
   document.addEventListener("click", async event => {
     const question = event.target.closest("[data-q]");
@@ -1533,6 +1638,10 @@
     else if (key === "Home") show(0);
     else if (key === "End") show(slides.length - 1);
     else if (key.toLowerCase() === "n") document.body.classList.toggle("show-notes");
+    else if (key.toLowerCase() === "l" && !event.metaKey) {
+      const hidden = document.body.classList.toggle("hide-events");
+      try { localStorage.setItem("compass-events", hidden ? "hidden" : "shown"); } catch { /* storage off */ }
+    }
     else if (key.toLowerCase() === "o") document.body.classList.toggle("show-overview");
     else if (key === "Escape") document.body.classList.remove("show-overview", "show-notes", "show-setup");
     else if (key.toLowerCase() === "h" && !event.metaKey) { setupAuto = false; document.body.classList.toggle("show-setup"); }

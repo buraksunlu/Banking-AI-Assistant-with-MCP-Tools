@@ -1,6 +1,7 @@
 """Tests for the presentation's remote (DEMO-04 PR2) and its setup panel (DEMO-05 PR2). No simulator and no services: the command
 that opens a link, the one that runs scripts/stage.sh and the one that reads the status are fakes."""
 
+import io
 import json
 import tempfile
 import threading
@@ -10,6 +11,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 import server
 
@@ -122,6 +124,70 @@ esac
             del os.environ["STATUS"]
 
 
+class EventTests(unittest.TestCase):
+    """Which phone events reach the page (DEMO-05 PR4, K2-B): a known type with exactly its fields, rewritten from the checked
+    values; the question, the answer and any amount have no field to travel in."""
+
+    ANSWERED = {"type": "answered", "reply": "answer", "ms": 2140, "cards": 1, "tools": ["get_spending_summary"]}
+
+    def test_every_type_with_its_fields_is_passed_on(self):
+        accepted = [{"type": "sent"}, self.ANSWERED,
+                    {"type": "answered", "reply": "clarification", "ms": 0, "cards": 0, "tools": []},
+                    {"type": "answered", "reply": "outOfScope", "ms": 120000, "cards": 0, "tools": ["a", "b", "c"]},
+                    {"type": "failed", "ms": 30500, "code": "assistant_timeout"}, {"type": "stopped", "ms": 1200},
+                    {"type": "tab", "tab": "analysis"}]
+        for event in accepted:
+            with self.subTest(event=event):
+                self.assertEqual(server.event_for(event), event)
+
+    def test_the_fields_come_out_in_one_order(self):
+        shuffled = {"tools": ["get_spending_summary"], "cards": 1, "ms": 2140, "reply": "answer", "type": "answered"}
+        self.assertEqual(list(server.event_for(shuffled)), ["type", "reply", "ms", "cards", "tools"])
+
+    def test_anything_else_is_refused(self):
+        refused = [
+            {**self.ANSWERED, "text": "Bu ay 8.241,40 TL harcadınız."},
+            {**self.ANSWERED, "ms": "2140"}, {**self.ANSWERED, "ms": True}, {**self.ANSWERED, "ms": -1},
+            {**self.ANSWERED, "ms": 120001}, {**self.ANSWERED, "ms": 2.5}, {**self.ANSWERED, "cards": 21},
+            {**self.ANSWERED, "reply": "Answer"}, {**self.ANSWERED, "tools": ["get_spending_summary; rm"]},
+            {**self.ANSWERED, "tools": ["a", "b", "c", "d"]}, {**self.ANSWERED, "tools": "get_spending_summary"},
+            {**self.ANSWERED, "tools": ["a" * 41]},
+            {"type": "answered", "reply": "answer", "ms": 1, "cards": 0},
+            {"type": "failed", "ms": 1, "code": "Zaman aşımı"}, {"type": "failed", "ms": 1},
+            {"type": "sent", "ms": 1}, {"type": "tab", "tab": "settings"}, {"type": "tab", "tab": "Home"},
+            {"type": "hack"}, {"type": None}, {}, [], "sent", None]
+        for event in refused:
+            with self.subTest(event=event):
+                self.assertIsNone(server.event_for(event))
+
+
+class EventsHubTests(unittest.TestCase):
+    """The page's listeners: every event reaches each of them, and a reload never locks the page out."""
+
+    def test_an_event_reaches_every_listener(self):
+        hub = server.Events()
+        first, second = hub.listen(), hub.listen()
+        hub.publish({"type": "sent"})
+        self.assertEqual((first.get_nowait(), second.get_nowait()), ({"type": "sent"}, {"type": "sent"}))
+
+    def test_past_the_limit_the_oldest_listener_is_closed(self):
+        # A reloaded page leaves its old stream open until the next write fails; the new page must not wait for that.
+        hub = server.Events(limit=2)
+        oldest, middle = hub.listen(), hub.listen()
+        newest = hub.listen()
+        self.assertIs(oldest.get_nowait(), server.Events.CLOSED)
+        hub.publish({"type": "sent"})
+        self.assertEqual((middle.get_nowait(), newest.get_nowait()), ({"type": "sent"}, {"type": "sent"}))
+        self.assertTrue(oldest.empty())
+
+    def test_a_listener_that_left_gets_nothing(self):
+        hub = server.Events()
+        gone = hub.listen()
+        hub.leave(gone)
+        hub.publish({"type": "sent"})
+        self.assertTrue(gone.empty())
+
+
 class RemoteTests(unittest.TestCase):
     def setUp(self):
         self.opened: list[str] = []
@@ -148,7 +214,9 @@ class RemoteTests(unittest.TestCase):
                 raise server.StageError("Traceback: secret-output")
             return self.status_body
 
-        handler = server.make_handler(open_url, ROOT, control=control, status=status)
+        self.events = server.Events()
+        handler = server.make_handler(open_url, ROOT, control=control, status=status, events=self.events,
+                                      keepalive=0.2)
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
         server.ALLOWED_ORIGINS.add(self.base)
@@ -243,6 +311,76 @@ class RemoteTests(unittest.TestCase):
         except urllib.error.HTTPError as error:
             self.assertEqual(error.code, 502)
             self.assertNotIn("secret-output", error.read().decode())
+
+    # ---- the phone's events (DEMO-05 PR4) ----
+
+    def post_event(self, body, origin: str | None = None) -> int:
+        """The phone's request carries no Origin (K3-A); the page's would."""
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        request = urllib.request.Request(f"{self.base}/api/event", data=data, method="POST",
+                                         headers={"Content-Type": "application/json"})
+        if origin is not None:
+            request.add_header("Origin", self.base if origin == "same" else origin)
+        try:
+            with urllib.request.urlopen(request) as response:
+                return response.status
+        except urllib.error.HTTPError as error:
+            return error.code
+
+    def listen(self):
+        stream = urllib.request.urlopen(f"{self.base}/api/events", timeout=5)
+        self.addCleanup(stream.close)
+        for _ in range(50):
+            if self.events.listeners():
+                break
+            time.sleep(0.02)
+        return stream
+
+    @staticmethod
+    def next_data(stream) -> str:
+        """The next `data:` line, past the keep-alive comments."""
+        while True:
+            line = stream.readline().decode()
+            if line.startswith("data: "):
+                assert stream.readline() == b"\n"
+                return line[len("data: "):].rstrip("\n")
+            assert line in (": keep\n", "\n"), line
+
+    def test_a_phone_event_reaches_the_page(self):
+        stream = self.listen()
+        self.assertEqual(stream.headers["Content-Type"], "text/event-stream")
+        self.assertEqual(self.post_event({"type": "sent"}), 204)
+        self.assertEqual(self.next_data(stream), '{"type": "sent"}')
+        self.assertEqual(self.post_event(EventTests.ANSWERED), 204)
+        self.assertEqual(json.loads(self.next_data(stream)), EventTests.ANSWERED)
+
+    def test_the_page_itself_may_post_an_event_but_another_site_may_not(self):
+        self.assertEqual(self.post_event({"type": "sent"}, origin="same"), 204)
+        for origin in ("http://evil.example", "http://localhost:1"):
+            with self.subTest(origin=origin):
+                self.assertEqual(self.post_event({"type": "sent"}, origin=origin), 403)
+
+    def test_a_refused_event_reaches_nobody(self):
+        stream = self.listen()
+        self.assertEqual(self.post_event({**EventTests.ANSWERED, "text": "Bu ay 8.241,40 TL"}), 400)
+        self.assertEqual(self.post_event(b"{not json"), 400)
+        self.assertEqual(self.post_event({"type": "tab", "tab": "x" * 600}), 400)
+        self.assertEqual(self.post_event({"type": "tab", "tab": "home"}), 204)
+        # The first data line is the one good event: nothing of the refused ones was passed on.
+        self.assertEqual(self.next_data(stream), '{"type": "tab", "tab": "home"}')
+
+    def test_an_event_leaves_nothing_of_itself_in_the_log(self):
+        log = io.StringIO()
+        with mock.patch.object(server.sys, "stderr", log):
+            self.post_event(EventTests.ANSWERED)
+            self.post_event({**EventTests.ANSWERED, "text": "Bu ay 8.241,40 TL"})
+        self.assertIn("POST /api/event", log.getvalue())
+        for leaked in ("get_spending_summary", "2140", "8.241,40"):
+            self.assertNotIn(leaked, log.getvalue())
+
+    def test_the_stream_is_kept_alive_while_the_phone_is_quiet(self):
+        stream = self.listen()
+        self.assertEqual(stream.readline(), b": keep\n")
 
     def test_only_the_slides_are_served(self):
         status, page = self.get("/")

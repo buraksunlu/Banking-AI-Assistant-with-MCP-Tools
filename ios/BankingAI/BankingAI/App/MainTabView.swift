@@ -31,7 +31,12 @@ struct MainTabView: View {
         _upcoming = State(initialValue: UpcomingPaymentsViewModel(api: api))
         _category = State(initialValue: CategoryBreakdownViewModel(api: api))
         _monthly = State(initialValue: MonthlyTrendViewModel(api: api))
-        _chat = State(initialValue: ChatViewModel(api: api))
+        let chat = ChatViewModel(api: api)
+        #if DEBUG
+        // The presentation follows the chat (DEMO-05 PR4); a release build has no observer and sends nothing.
+        chat.onEvent = { DemoEvents.post($0) }
+        #endif
+        _chat = State(initialValue: chat)
     }
 
     var body: some View {
@@ -83,6 +88,8 @@ struct MainTabView: View {
             sheet.isPresented = false
             Task { await link.perform(in: chat, show: show) }
         }
+        // Whichever way the tab changed (a tap on the phone, a panel link, the remote), the stage shows the real one (K5-A).
+        .onChange(of: selection) { _, tab in DemoEvents.post(tab) }
         #endif
     }
 

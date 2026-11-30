@@ -496,7 +496,7 @@ liste bağlantısı) K7-A (eski 121 vaka bozulmaz, yeni ≥ 14/16, cevap doğrul
   0'ı uydurma sayıp düzeltmeden sonra da reddediyordu. Tarih okuması sebep değildi (aralık doğru, 24 Kasım). Düzeltme: boş sonuç olgusu
   varken yalnız 0 izinli (`answer_check.EMPTY_RESULT`, `facts.py` ortak sabit). Canlı (Murat, 27 Kasım): "3 gün önce" 0/3 → 3/3 cevap,
   "Dün" ve "Bu ay" aynı. Python 1961 → 1965; 3 kasıtlı bozma yakalandı (her zaman 0, boşta başka sayı, etiket adı). Sınır: "3 gün önce"
-  sorusu sayfaya geri konmadı (DEMO-05 PR4'te ele alınabilir).
+  sorusu sayfaya geri konmadı (DEMO-05 PR4'te geri kondu, 30 Kasım 2026).
 
 ## 14. SwiftUI — çalışan endpoint üzerine küçük ekranlar
 
@@ -928,7 +928,7 @@ Xcode ve gereksiz uygulamaları kapatmak, uzun ölçümlerin arasında modeli bo
   canlı boru hattı (her soruda iPhone→API→AI→MCP→DB şeridi; 2. slaytta adım adım günlük), 20 aracın 7 aileli haritası (dokununca örnek
   soru), "gösterilen araç" sayacı (N/20), yazım düzeltme ve sayı kontrolü canlandırmaları, `O` slayt haritası. 43 örnek sorunun hepsi
   ölçüm vakalarından ya da öneri tablosundan; modelsiz yönlendirmeyle denetlendi. Bulgu (ayrı iş): `spelling.correct` "harcdım"ı "harcım" yapıyor.
-- [ ] DEMO-05 — Tek sahne (27 Kasım 2026 kullanıcı isteği: simülatör ve sunum aynı düzlemde, birbirinin parçası; seçenek A, K1-A K2-A
+- [x] DEMO-05 — Tek sahne (27 Kasım 2026 kullanıcı isteği: simülatör ve sunum aynı düzlemde, birbirinin parçası; seçenek A, K1-A K2-A
   K3-A K4-D K5-D K6-B; ek kararlar K7 A+B, K8-A, K9-A, K10-C, K11-A, K12-A). Üç PR. PR1 sahne (tamam, 27 Kasım 2026): `presentation/host`
   (Swift paketi, `CompassPresenter.app`), tam ekran pencere normal pencerelerin bir kat altında (deneme: simülatör üstte kalıyor, klavye
   geliyor, ilk tıklama ancak `acceptsFirstMouse` ile düğmeye ulaşıyor); boşluk simülatörün izinsiz okunan konumundan, izin varsa simülatör
@@ -958,7 +958,17 @@ Xcode ve gereksiz uygulamaları kapatmak, uzun ölçümlerin arasında modeli bo
   ısıtmadan sonra ısıtmada olmayan ilk sorular 4,5-4,7 sn, ilk takipler 6,6-6,9 sn; "Başlat" soğuktan 118 sn. Sunum testleri 32 → 45
   (`test_stage.py` yeni: sahte Ollama'ya karşı `stage.sh`'ın model fonksiyonları), 6 kasıtlı bozma yakalandı. Bulgu: testin ilk sürümü çalışan
   AI servisinin `logs/live-ai.log`'unu bir kez ezdi (düzeltildi: test kendi klasörünü kullanır).
-  PR4 ters yön (telefon yalnız DEBUG'da durum olayı gönderir, metin yok).
+  PR4 ters yön (tamam, 30 Kasım 2026, dal `demo-05e-phone-events`; K1-A K2-B K3-A K4-B K5-A K6-A K7-A K8-A; docs/ios.md "iOS-af"):
+  `ChatViewModel.onEvent` (varsayılan nil, yalnız DEBUG'da `MainTabView` bağlar) → `App/DemoEvents` → `POST /api/event` (katı şema: tür,
+  cevap türü, ms, kart, en fazla 3 araç adı, hata kodu; bilinmeyen alan 400; Origin'i olan istek yalnız kendi sayfadan; gövde loglanmaz) →
+  `GET /api/events` (SSE; 4 dinleyiciden sonra en eskisi kapanır, yenilenen sayfa beklemesin). Araç adları cevabın mevcut `toolCalls`
+  alanından (backend değişmedi; plan sırasında bulundu, eski K6-C'nin "sözleşme değişir" eksisi yanlıştı). Sayfa: şerit AI'da bekler ve cevapla
+  döner, telefon altında sayan süre, sayaç cevaptaki araçlarla (elle yazılan soru da), sağ altta günlük (`L`), telefondaki sekme alttaki
+  düğmelerde; telefon hiç olay göndermediyse eski davranış. Zaman slaytına "3 gün önce ne harcadım?" geri kondu; canlı deneme 91/91 (eski 90'ın
+  türü ve aracı aynı). Sunum testleri 45 → 56, iOS 496 test durumu (17 yeni). Kasıtlı bozma: sunucuda 5/5, iPhone'da 3/3 + sürüm derlemesi
+  (bağlantı DEBUG dışına alınınca "DemoEvents bulunamadı"). Ekran kontrolü kullanıcıda. Bulgu (bu PR'dan önce de var, main'de
+  doğrulandı): Release derlemesi Swift derleyicisini `ListLoader` deinit'inde çökertiyor (EarlyPerfInliner); Debug ve testler etkilenmiyor,
+  ayrı düzeltme.
 - [x] AI-17 — **Sonuç (27 Kasım 2026, dal `ai-17-selector-text-limit`; docs/local-ai.md "AI-17").** Kök neden Ollama 0.40.16'nın MLX önek
   önbelleği: qwen3.5'in yinelemeli katmanlarının durumu yalnız istem işlenirken geçilen noktalarda kaydediliyor, sonradan kurulamıyor; bir
   istem türünün ilk iki farklı çağrısı ve ilk takip baştan işleniyor, ikinci çağrı ayrılma noktasına kayıt bırakıyor. Denemedeki 24 sn'lik
@@ -987,7 +997,8 @@ kullanıcı kararıyla daha sonra ayrı iş olarak planlanabilir.
 
 ## Şu anki sonraki adım
 
-Güncelleme: 17 Kasım 2026 (todo taraması, dal `fin-01a-todo-readme`). Ayrıntılı geçmiş `RULE.md` §29'da.
+Güncelleme: 30 Kasım 2026 (DEMO-05 tamam, dal `demo-05e-phone-events`); önceki tarama 17 Kasım 2026 (`fin-01a-todo-readme`). Ayrıntılı
+geçmiş `RULE.md` §29'da. 17 Kasım'dan beri: SEC-02, DEMO-01–05 (sunum, tek sahne, canlı veri), CHAT-14/15, AI-17 ve boş sonuç düzeltmesi.
 
 **Durum:** çekirdek ürün çalışıyor. iPhone → .NET sohbet kapısı → AI servisi (yerel Qwen) → salt okunur MCP server (20 araç) →
 deterministik analytics → PostgreSQL. Son model ölçümü (17 Kasım 2026): araç seçimi 144/144, serbest yazılış 0 yanlış, hatalı yazılış
