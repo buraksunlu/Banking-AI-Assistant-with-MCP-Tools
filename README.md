@@ -341,7 +341,7 @@ düşerdi). Model satırındaki "Başlat" modeli yükler ve servisler açıksa d
 sonra ısıtır. Sahneden açılan AI servisi modeli bellekten çıkarmaz, sahne kapanınca model boşaltılır. Yalnız ısıtma: `ai/.venv/bin/python
 presentation/live_trial.py --warm`.
 
-Yetenek haritası (DEMO-05 PR3, slayt 7): "Araçlar · 20" ve "Araçların üstündeki katman · 57" (on aile: dönemler, belirli/göreli/hatalı
+Yetenek haritası (DEMO-05 PR3, slayt 10): "Araçlar · 20" ve "Araçların üstündeki katman · 57" (on aile: dönemler, belirli/göreli/hatalı
 tarih, geri soru, takip, serbest yazılış, yazım ve tutar, ret ve sınır, cevabın kendisi). Takip yetenekleri iki adımlıdır (1/2 → 2/2).
 Slaytların gönderebildiği her soru canlı zincirde Murat olarak sorulmuştur; sonuç (yalnız cevap türü, araçlar, süre; rakam yok)
 `presentation/live_trial.json`'dadır ve `test_capabilities.py` sayfayı ona karşı denetler. Slayta soru eklenince ya da sunumdan önce:

@@ -969,6 +969,14 @@ Xcode ve gereksiz uygulamaları kapatmak, uzun ölçümlerin arasında modeli bo
   (bağlantı DEBUG dışına alınınca "DemoEvents bulunamadı"). Ekran kontrolü kullanıcıda. Bulgu (bu PR'dan önce de var, main'de
   doğrulandı): Release derlemesi Swift derleyicisini `ListLoader` deinit'inde çökertiyor (EarlyPerfInliner); Debug ve testler etkilenmiyor,
   ayrı düzeltme.
+- [x] DEMO-06 — Sunumda mimari ve tasarım desenleri (30 Kasım 2026 kullanıcı isteği, dal `demo-06-patterns`; K1-C üç slayt, K2-A mimari
+  slaytının arkası, K3-D kartta ad + yol + neden, uzun anlatım notta, K4-A İngilizce ad + Türkçe açıklama, K5-A "bilerek yok" şeridi, K6-A
+  soru düğmesi yok, K7 #129 önce birleşti). Slayt 6 mimari desenler (7: katmanlı, ayrık servisler, BFF, araç çağırma + MCP, önce kural,
+  CQRS-lite, katmanlı savunma; bilerek yok: Repository, mikroservis, event sourcing, modelde SQL), slayt 7 .NET (8: DI, Unit of Work,
+  middleware, merkezi hata, tekrar anahtarı, imleçli sayfa, saat soyutlaması, fail fast), slayt 8 AI/iPhone/test (8: Adapter, strateji
+  tablosu, Guard, TTL bellek, MVVM, tek ağ istemcisi, tasarım sistemi, sözleşme testi + sahte servis). Her desen kodda doğrulandı.
+  Sunum testleri 56 → 63 (`test_patterns.py`: her yol repoda, kart sayıları 7/8/8, notlar, sıra, düğme yok); 7 kasıtlı bozmanın hepsi
+  yakalandı. Ekran görüntüsüyle sığma kontrol edildi (1044×860); sahnede elle kontrol kullanıcıda. README'de yetenek haritası slayt 7 → 10.
 - [x] AI-17 — **Sonuç (27 Kasım 2026, dal `ai-17-selector-text-limit`; docs/local-ai.md "AI-17").** Kök neden Ollama 0.40.16'nın MLX önek
   önbelleği: qwen3.5'in yinelemeli katmanlarının durumu yalnız istem işlenirken geçilen noktalarda kaydediliyor, sonradan kurulamıyor; bir
   istem türünün ilk iki farklı çağrısı ve ilk takip baştan işleniyor, ikinci çağrı ayrılma noktasına kayıt bırakıyor. Denemedeki 24 sn'lik
@@ -997,7 +1005,7 @@ kullanıcı kararıyla daha sonra ayrı iş olarak planlanabilir.
 
 ## Şu anki sonraki adım
 
-Güncelleme: 30 Kasım 2026 (DEMO-05 tamam, dal `demo-05e-phone-events`); önceki tarama 17 Kasım 2026 (`fin-01a-todo-readme`). Ayrıntılı
+Güncelleme: 30 Kasım 2026 (DEMO-06 desen slaytları tamam, dal `demo-06-patterns`; DEMO-05 #129 ile birleşti); önceki tarama 17 Kasım 2026 (`fin-01a-todo-readme`). Ayrıntılı
 geçmiş `RULE.md` §29'da. 17 Kasım'dan beri: SEC-02, DEMO-01–05 (sunum, tek sahne, canlı veri), CHAT-14/15, AI-17 ve boş sonuç düzeltmesi.
 
 **Durum:** çekirdek ürün çalışıyor. iPhone → .NET sohbet kapısı → AI servisi (yerel Qwen) → salt okunur MCP server (20 araç) →
