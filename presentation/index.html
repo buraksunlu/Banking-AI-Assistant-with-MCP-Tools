@@ -164,6 +164,22 @@
   @keyframes flow { to { stroke-dashoffset: -28; } }
   .slide.active svg.arch .boxg { animation: rise .6s both; animation-delay: calc(var(--i) * 120ms + 200ms); }
 
+  /* Design patterns (DEMO-06): name, Turkish name, where it lives, why. */
+  .pats { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+  .pat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px 13px 12px 15px; position: relative; }
+  .pat::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--pat, var(--amber)); }
+  .pat b { display: block; font-size: 15px; padding-right: 44px; }
+  .pat .tr { display: block; font-size: 12px; font-weight: 600; color: var(--amber-2); margin-top: 1px; }
+  .pat code { display: block; font: 10.5px/1.4 ui-monospace, Menlo, monospace; color: var(--faint); margin-top: 6px; overflow-wrap: anywhere; }
+  .pat p { font-size: 13px; line-height: 1.45; color: var(--muted); margin: 6px 0 0; }
+  .pat .tag { position: absolute; right: 10px; top: 10px; font: 700 10px ui-monospace, Menlo, monospace; color: var(--pat); }
+  .patterns.backend .pat { --pat: var(--blue); }
+  .pat.ai { --pat: var(--violet); }
+  .pat.ios { --pat: var(--amber); }
+  .pat.test { --pat: var(--ok); }
+  .unused { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .unused .pill { background: rgba(255, 122, 107, .12); color: var(--bad); font-weight: 600; }
+
   /* Feature map */
   .views { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; margin-bottom: 10px; }
   .views button { font: inherit; font-size: 13px; color: var(--muted); background: transparent; border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; min-height: 32px; }
@@ -439,6 +455,60 @@
   </svg>
   </div>
   <p class="hint r" style="--i:3; margin-top:10px">API ve MCP aynı okuma servislerini ve aynı JWT kurallarını paylaşır; yazma servisleri yalnız API'de kayıtlı.</p>
+</section>
+
+<!-- ============ 5a. Architecture patterns (DEMO-06) ============ -->
+<section class="slide patterns" data-chapter="Nasıl" data-title="Mimari desenler">
+  <div class="eyebrow r" style="--i:0">Tasarım · 1/3</div>
+  <h2 class="r" style="--i:1">Yedi mimari karar, <span class="shine">her biri kodda</span></h2>
+  <p class="hint r" style="--i:1">Her kartta desenin adı, kodda nerede durduğu ve neden seçildiği.</p>
+  <div class="pats r" style="--i:2">
+    <article class="pat"><b>Layered Architecture</b><span class="tr">Katmanlı mimari</span><code class="at">src/BankingAI.Application/</code><p>Api → Hosting → Application → Data, bağımlılık tek yönde. Para hesabı yalnız Application'da; ekran ve asistan aynı rakamı verir.</p></article>
+    <article class="pat"><b>Separate Services</b><span class="tr">Ayrık, çok dilli servisler</span><code class="at">scripts/stage.sh</code><p>iPhone, .NET API, AI servisi, MCP ve Ollama ayrı süreçler. Hesap C#'ta, yapay zekâ Python'da: her işe kendi dili.</p></article>
+    <article class="pat"><b>Backend for Frontend</b><span class="tr">Tek kapı</span><code class="at">src/BankingAI.Api/Controllers/AssistantController.cs</code><p>Telefon yalnız .NET ile konuşur, sohbeti AI servisine o iletir. Token, hız sınırı ve hata kodu tek yerde.</p></article>
+    <article class="pat"><b>Tool Calling + MCP</b><span class="tr">Araç çağırma</span><code class="at">src/BankingAI.McpServer/Tools/</code><p>Model 20 araçtan birini seçer, aracı sunucu çalıştırır. Modelin SQL yazacağı ya da veri değiştireceği bir yol yok.</p></article>
+    <article class="pat"><b>Rules First, Model Last</b><span class="tr">Önce kural, sonra model</span><code class="at">ai/service/routing.py</code><p>Kelime kuralı tutarsa model hiç çağrılmaz; tutmazsa modele daraltılmış liste gider. Hızlı, öngörülebilir, ölçülebilir.</p></article>
+    <article class="pat"><b>CQRS-lite</b><span class="tr">Okuma ve yazma ayrımı</span><code class="at">src/BankingAI.Hosting/BankingServiceCollectionExtensions.cs</code><p>Okuma servisleri API ile MCP'nin ortak kurulumunda, yazma servisleri yalnız API'de. MCP yazmaya teknik olarak ulaşamaz.</p></article>
+    <article class="pat"><b>Defense in Depth</b><span class="tr">Katmanlı savunma, varsayılan kapalı</span><code class="at">src/BankingAI.Data/Validation/</code><p>Kural dört katta: girdi → entity → SaveChanges → DB CHECK. Açıkça serbest bırakılmayan her uç token ister.</p></article>
+  </div>
+  <div class="unused r" style="--i:3"><b class="am">Bilerek yok:</b><span class="pill">Repository katmanı · DbContext zaten o</span><span class="pill">Mikroservis · tek veritabanı, tek repo</span><span class="pill">Event sourcing</span><span class="pill">Modelde SQL</span></div>
+  <aside class="notes">Mimari slaytındaki kutuların arkasındaki kararlar. En önemlisi katmanlı yapı: para hesabı yalnız Application katmanında, bu yüzden ana ekrandaki kart ile asistanın cevabı aynı fonksiyondan geliyor. Servisler ayrı ama bu bir mikroservis mimarisi değil (tek veritabanı, tek repo); ayrımın nedeni dil ve güvenlik sınırı. Model veriye hiç dokunmuyor: MCP'deki araçlardan birini seçiyor, aracı .NET çalıştırıyor ve okuma/yazma ayrımı yüzünden MCP'nin yazma servisine erişimi yok. Kurallar önce çalışıyor; model yalnız kural karar veremezse, daraltılmış bir listeyle çağrılıyor.</aside>
+</section>
+
+<!-- ============ 5b. Backend patterns (DEMO-06) ============ -->
+<section class="slide patterns backend" data-chapter="Nasıl" data-title="Backend desenleri">
+  <div class="eyebrow r" style="--i:0">Tasarım · 2/3</div>
+  <h2 class="r" style="--i:1">.NET backend'de <span class="shine">sekiz desen</span></h2>
+  <p class="hint r" style="--i:1">Hepsi standart; her biri bankacılıkta somut bir sorunu çözdüğü için var.</p>
+  <div class="pats r" style="--i:2">
+    <article class="pat"><b>Dependency Injection</b><span class="tr">Bağımlılık enjeksiyonu</span><code class="at">src/BankingAI.Hosting/BankingServiceCollectionExtensions.cs</code><p>Servisler kurucudan gelir, DbContext istek başına. Testte gerçeğin yerine sahtesi konabilir.</p></article>
+    <article class="pat"><b>Unit of Work</b><span class="tr">İş birimi</span><code class="at">src/BankingAI.Data/BankingDbContext.cs</code><p>SaveChanges tek kapı: doğrulamayı çalıştırır, zamanı sunucu atar, değişiklikler tek işlemde yazılır.</p></article>
+    <article class="pat"><b>Middleware Pipeline</b><span class="tr">Ara katman zinciri</span><code class="at">src/BankingAI.Api/Program.cs</code><p>Hata yakalayıcı → kimlik → yetki → hız sınırı → controller. Her istek aynı sırayla süzülür.</p></article>
+    <article class="pat"><b>Centralized Error Mapping</b><span class="tr">Merkezi hata eşleme</span><code class="at">src/BankingAI.Api/Errors/ApiExceptionHandler.cs</code><p>Controller'da try/catch yok; hata tek yerde standart gövdeye ve makine koduna çevrilir. 500'ün ayrıntısı yalnız logda.</p></article>
+    <article class="pat"><b>Idempotency Key</b><span class="tr">Tekrar anahtarı</span><code class="at">src/BankingAI.Application/IdempotentId.cs</code><p>Ağ kopunca tekrar gönderilen işlem ikinci kez yazılmaz, ilk cevap döner. Kimlik müşteri + tür + anahtardan türetilir.</p></article>
+    <article class="pat"><b>Keyset Pagination</b><span class="tr">İmleçli sayfalama</span><code class="at">src/BankingAI.Application/Analytics/TransactionCursor.cs</code><p>"Şu işlemden sonrakiler" diye sayfalar. Liste kaydırılırken yeni işlem gelse de satır kaymaz, tekrar etmez.</p></article>
+    <article class="pat"><b>Clock Abstraction</b><span class="tr">Saat soyutlaması</span><code class="at">src/BankingAI.Hosting/Time/BusinessClock.cs</code><p>Zaman enjekte edilir: testler sabit güne, demo sabit âna bakar; token'lar gerçek saatte kalır.</p></article>
+    <article class="pat"><b>Fail Fast</b><span class="tr">Açılışta hızlı hata</span><code class="at">src/BankingAI.Hosting/Security/JwtSettings.cs</code><p>İmza anahtarı yoksa ya da 32 bayttan kısaysa API hiç açılmaz. Yanlış ayar canlıda değil, açılışta görünür.</p></article>
+  </div>
+  <aside class="notes">Bunlar .NET'in bilinen desenleri, ama her biri bir sorunu çözdüğü için var. Unit of Work: doğrulama ve sunucu zamanı tek kapıda, unutulamıyor. Merkezi hata eşleme: controller'larda try/catch yok, her hata aynı gövdeyle ve Türkçe başlıkla dönüyor. Tekrar anahtarı: ağ koptuğunda telefonun yeniden gönderdiği işlem iki kez yazılmıyor; bankada çift ödeme olmaz. İmleçli sayfalama: liste kaydırılırken yeni işlem gelse de satırlar kaymıyor. Saat soyutlaması sayesinde testler ve demo sabit bir güne bakarken token'lar gerçek saatte kalıyor.</aside>
+</section>
+
+<!-- ============ 5c. AI, iPhone and test patterns (DEMO-06) ============ -->
+<section class="slide patterns" data-chapter="Nasıl" data-title="AI, iPhone ve test">
+  <div class="eyebrow r" style="--i:0">Tasarım · 3/3</div>
+  <h2 class="r" style="--i:1">Yapay zekâ, iPhone ve <span class="shine">testler</span></h2>
+  <p class="hint r" style="--i:1">Ana desen: model yazar, kod denetler.</p>
+  <div class="pats r" style="--i:2">
+    <article class="pat ai"><em class="tag">AI</em><b>Adapter</b><span class="tr">Uyarlayıcı</span><code class="at">ai/service/ollama_client.py</code><code class="at">ai/service/mcp_gateway.py</code><p>Dış sistemin dilini bizimkine çevirir: Ollama'nın her hatası adlı bir türe, MCP'nin cevabı tek bir arayüze.</p></article>
+    <article class="pat ai"><em class="tag">AI</em><b>Strategy Table</b><span class="tr">Araç → yazıcı tablosu</span><code class="at">ai/service/facts.py</code><code class="at">ai/service/cards.py</code><p>Her aracın cevabını kendi küçük fonksiyonu yazar; yeni araç tabloya bir satır. Kartı ve rakamı model değil kod kurar.</p></article>
+    <article class="pat ai"><em class="tag">AI</em><b>Guard / Validator</b><span class="tr">Model yazar, kod denetler</span><code class="at">ai/service/grounding.py</code><code class="at">ai/service/answer_check.py</code><p>Girişte: modelin yazdığı dönem ve tutar kullanıcının sözünde var mı? Çıkışta: cevaptaki her sayı veride var mı?</p></article>
+    <article class="pat ai"><em class="tag">AI</em><b>TTL Memory</b><span class="tr">Kısa ömürlü bellek</span><code class="at">ai/service/memory.py</code><p>Bekleyen geri soru ve son araç çağrısı token özetine bağlı, dakikalarla saklanır. Rakam asla saklanmaz.</p></article>
+    <article class="pat ios"><em class="tag">iOS</em><b>MVVM</b><span class="tr">Model–View–ViewModel</span><code class="at">ios/BankingAI/BankingAI/Chat/ChatViewModel.swift</code><p>Ekran yalnız çizer; durum ve ağ çağrısı ViewModel'de. Mantık ekransız test edilir, telefon rakam hesaplamaz.</p></article>
+    <article class="pat ios"><em class="tag">iOS</em><b>Single API Client</b><span class="tr">Tek ağ istemcisi, oturum deposu</span><code class="at">ios/BankingAI/BankingAI/Networking/APIClient.swift</code><code class="at">ios/BankingAI/BankingAI/Session/SessionStorage.swift</code><p>Token'ı ekleyen ve 401'de oturumu kapatan tek yer. Token Keychain'de, testte bellekte.</p></article>
+    <article class="pat ios"><em class="tag">iOS</em><b>Design Tokens</b><span class="tr">Tasarım sistemi</span><code class="at">ios/BankingAI/BankingAI/DesignSystem/</code><p>Renk, yazı, boşluk ve hareket tek yerde; ekranlarda sabit renk yok. Renkler kontrast ölçülerek seçildi.</p></article>
+    <article class="pat test"><em class="tag">TEST</em><b>Contract Test + Test Double</b><span class="tr">Sözleşme testi, sahte servis</span><code class="at">tests/BankingAI.Api.Tests/OpenApiContractTests.cs</code><code class="at">tests/BankingAI.Api.Tests/FakeAssistantService.cs</code><p>API belgesi repodaki kopyayla birebir karşılaştırılır; testte AI servisinin yerinde sahtesi var. Her değişiklikte kasıtlı bozma.</p></article>
+  </div>
+  <aside class="notes">Yapay zekâ tarafındaki ana desen "model yazar, kod denetler": model argümanı yazıyor, kod bunun kullanıcının sözünde geçtiğini kontrol ediyor; model bir cümle yazıyorsa içindeki her sayı veride aranıyor. Kartları ve rakamlı cümleleri araç başına küçük yazıcılar kuruyor, model değil. iPhone'da MVVM: ekranlar yalnız çiziyor, rakam hesaplamıyor, mantık ekransız test ediliyor. Test tarafında sözleşme testi API belgesini kilitliyor; her değişiklikte koda bilerek hata koyup testin yakaladığını görüyoruz.</aside>
 </section>
 
 <!-- ============ 6. The app ============ -->

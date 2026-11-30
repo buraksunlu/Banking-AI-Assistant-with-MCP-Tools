@@ -937,6 +937,10 @@ Her önemli geliştirme sonunda mevcut proje durumunu takip et.
 Şunları güncel tut:
 
 COMPLETED
+- Desen slaytları (DEMO-06, 30 Kasım 2026, `demo-06-patterns`; K1-C K2-A K3-D K4-A K5-A K6-A K7 "birleştir, sonra denerim"): mimari slaytının
+  arkasında üç slayt (25 slayt), "Nasıl" bölümü: mimari desenler 7 kart + "bilerek yok" şeridi, .NET backend desenleri 8, AI/iPhone/test
+  desenleri 8. Her kart İngilizce ad, Türkçe ad, kodda yol ve neden; uzun anlatım konuşmacı notunda. Slaytlar simülatöre soru göndermez
+  (canlı deneme gerekmez). `presentation/test_patterns.py` kartlardaki her yolun repoda olduğunu, kart sayılarını, notları ve sırayı denetler.
 - Ters yön (DEMO-05 PR4, 30 Kasım 2026, `demo-05e-phone-events`; K1-A K2-B K3-A K4-B K5-A K6-A K7-A K8-A; docs/ios.md "iOS-af"): telefon
   (yalnız DEBUG) `ChatViewModel.onEvent` → `App/DemoEvents` ile `sent` / `answered` / `failed` / `stopped` / `tab` olaylarını `server.py`
   `POST /api/event`'e gönderir (soru, cevap, tutar alanı yok; araç adı cevabın `toolCalls`'ından, argüman yok), sayfa `GET /api/events`
