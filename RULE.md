@@ -937,6 +937,10 @@ Her önemli geliştirme sonunda mevcut proje durumunu takip et.
 Şunları güncel tut:
 
 COMPLETED
+- Dökümün satırları sayfalı (IOS-14, 30 Kasım 2026, `ios-14-paged-breakdown`; K1-B K2-A K3-B K4-A; docs/api.md, docs/ios.md "iOS-ag"):
+  `GET /api/transactions/breakdown` her grubun ilk 20 satırı + `nextCursor`, sonrakiler `breakdown/routine` ve `breakdown/non-routine`
+  (`RoutineItemsQuery`/`NonRoutineItemsQuery`, `SpendingBreakdownService`; sorgu sayısı 26); sohbet kartı 5 satır ister; bozuk imleç 500
+  yerine 400 (`TransactionCursor.Parse`, API-17'den kalma).
 - İstek doğrulama FluentValidation'a geçti (API-18, 30 Kasım 2026, `api-18-fluentvalidation`; mentör isteği; K1-A K2-A K3-A K4-A K5-A K6-A;
   docs/api.md "İstek doğrulama"): dört gövde `Api/Validation/*Validator` (FluentValidation 12.2.0), global `RequestValidationFilter`
   (doğrulayıcısız gövde handler'a ulaşmaz), `RequestRules.Satisfies` ile `InputRules` yeniden kullanımı, `OneOf` + tek para birimi listesi

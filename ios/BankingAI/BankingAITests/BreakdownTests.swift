@@ -30,23 +30,31 @@ private let investment = """
 "disclaimer":"Geçmiş fiyatlarla yapılmış bir hesaptır."}
 """
 
-private func breakdown(tooLong: Bool = false, reason: String = "Installment") -> String {
+private func breakdown(tooLong: Bool = false, reason: String = "Installment", routineCursor: String? = nil,
+                       nonRoutineCursor: String? = nil) -> String {
+    func text(_ value: String?) -> String { value.map { "\"\($0)\"" } ?? "null" }
     let currencies = tooLong ? "[]" : """
     [{"currencyCode":"TRY",
       "routine":{"total":7972.5,"count":2,"items":[
         {"transaction":\(transaction(1, merchant: "Apple Store", amount: "4250.0", category: "OTHER", raw: "APPLE STORE TAKSIT 04/12")),
          "reason":"\(reason)","installment":"04/12"},
-        {"transaction":\(transaction(2, merchant: "Migros Jet", amount: "1850.0", category: "GROCERY")),"reason":"Essential","installment":null}]},
+        {"transaction":\(transaction(2, merchant: "Migros Jet", amount: "1850.0", category: "GROCERY")),"reason":"Essential","installment":null}],
+        "nextCursor":\(text(routineCursor))},
       "nonRoutine":{"total":3750.0,"count":2,"items":[
         {"transaction":\(transaction(3, merchant: "LC Waikiki", amount: "2300.0")),"eligible":true},
         {"transaction":\(transaction(4, merchant: "D&R", amount: "1450.0", category: "ENTERTAINMENT")),"eligible":true}],
-        "investment":\(investment),
+        "nextCursor":\(text(nonRoutineCursor)),"investment":\(investment),
         "advice":[{"merchant":"Trendyol","count":4,"amount":10840.0,"usualMonthly":2254.92,"excess":8585.08,"message":"Trendyol için…"}]}}]
     """
     return """
     {"period":{"kind":"Custom","startUtc":"2026-09-04T21:00:00+00:00","endUtc":"2026-09-05T21:00:00+00:00","startDate":"2026-09-05",
     "endDate":"2026-09-05"},"periodTooLong":\(tooLong),"merchantMatch":null,"currencies":\(currencies)}
     """
+}
+
+private func routinePage(_ number: Int, next: String?) -> String {
+    let cursor = next.map { "\"\($0)\"" } ?? "null"
+    return #"{"items":[{"transaction":\#(transaction(number, merchant: "Netflix", amount: "229.99", category: "SUBSCRIPTION")),"reason":"Subscription","installment":null}],"nextCursor":\#(cursor)}"#
 }
 
 private func linkJSON(period: String = "Custom", from: String? = "2026-09-05", to: String? = "2026-09-05", kind: String = "Purchase",
@@ -71,6 +79,7 @@ struct BreakdownTests {
         let lira = try #require(answer.currencies.first)
 
         #expect((lira.routine.total, lira.routine.count, lira.nonRoutine.total, lira.nonRoutine.count) == (7972.5, 2, 3750, 2))
+        #expect((lira.routine.nextCursor, lira.nonRoutine.nextCursor) == (nil, nil))
         #expect(lira.routine.items.map(\.reason) == [.installment, .essential])
         #expect(lira.nonRoutine.investment?.assets.map(\.value) == [3914.9, 3313.52])
         #expect(lira.nonRoutine.advice.map(\.message) == ["Trendyol için…"])
@@ -166,6 +175,84 @@ struct BreakdownTests {
         await model.load()
 
         guard case .loaded = model.state else { Issue.record("\(model.state)"); return }
+    }
+
+    // MARK: A group's pages (IOS-14)
+
+    private static let routine = BreakdownGroupKey(currency: "TRY", group: .routine)
+    private static let nonRoutine = BreakdownGroupKey(currency: "TRY", group: .nonRoutine)
+
+    @Test func aGroupsNextPageIsAskedWithItsCurrencyAndCursorAndFollowsTheFirst() async throws {
+        let answers = Answers([{ json(200, breakdown(routineCursor: "r1")) }, { json(200, routinePage(5, next: "r2")) },
+                               { json(200, routinePage(6, next: nil)) }])
+        let app = TestApp(answers.next)
+        let model = try #require(ChatViewModel(api: app.api).breakdown(for: try link(linkJSON(category: "CLOTHING"))))
+
+        await model.load()
+        #expect(model.hasMore(Self.routine))
+        await model.loadMore(Self.routine)
+        await model.loadMore(Self.routine)
+        await model.loadMore(Self.routine)
+
+        #expect(app.requests.map(\.path) == ["/api/transactions/breakdown", "/api/transactions/breakdown/routine",
+                                             "/api/transactions/breakdown/routine"])
+        #expect(app.requests.dropFirst().map(\.query) == [
+            "from=2026-09-05&to=2026-09-05&categoryCode=CLOTHING&currencyCode=TRY&cursor=r1",
+            "from=2026-09-05&to=2026-09-05&categoryCode=CLOTHING&currencyCode=TRY&cursor=r2",
+        ])
+        guard case .loaded(let currencies) = model.state, let lira = currencies.first else { Issue.record("\(model.state)"); return }
+        #expect(model.routineRows(lira).map(\.transaction.merchant) == ["Apple Store", "Migros Jet", "Netflix", "Netflix"])
+        #expect(!model.hasMore(Self.routine))
+        // The figures above the rows are still the backend's whole group.
+        #expect((lira.routine.count, lira.routine.total) == (2, 7972.5))
+    }
+
+    @Test func aCompleteGroupAsksForNothing() async throws {
+        let app = TestApp { _ in json(200, breakdown()) }
+        let model = try #require(ChatViewModel(api: app.api).breakdown(for: try link(linkJSON())))
+
+        await model.load()
+        await model.loadMore(Self.nonRoutine)
+
+        #expect(!model.hasMore(Self.nonRoutine))
+        #expect(app.requests.map(\.path) == ["/api/transactions/breakdown"])
+    }
+
+    @Test func aFailedPageKeepsTheRowsAndTheSamePageIsAskedAgain() async throws {
+        let failure = #"{"title":"Beklenmeyen bir hata oluştu.","status":500,"code":"internal_error"}"#
+        let page = #"{"items":[{"transaction":\#(transaction(7, merchant: "Kitapçı", amount: "90.0")),"eligible":true}],"nextCursor":null}"#
+        let answers = Answers([{ json(200, breakdown(nonRoutineCursor: "n1")) }, { json(500, failure) }, { json(200, page) }])
+        let app = TestApp(answers.next)
+        let model = try #require(ChatViewModel(api: app.api).breakdown(for: try link(linkJSON())))
+
+        await model.load()
+        await model.loadMore(Self.nonRoutine)
+        guard case .loaded(let currencies) = model.state, let lira = currencies.first else { Issue.record("\(model.state)"); return }
+        #expect(model.pageErrors[Self.nonRoutine] != nil)
+        #expect(model.nonRoutineRows(lira).count == 2)
+        #expect(model.hasMore(Self.nonRoutine))
+
+        await model.loadMore(Self.nonRoutine)
+
+        #expect(model.pageErrors[Self.nonRoutine] == nil)
+        #expect(model.nonRoutineRows(lira).map(\.transaction.merchant) == ["LC Waikiki", "D&R", "Kitapçı"])
+        #expect(app.requests.dropFirst().map(\.query) == ["from=2026-09-05&to=2026-09-05&currencyCode=TRY&cursor=n1",
+                                                          "from=2026-09-05&to=2026-09-05&currencyCode=TRY&cursor=n1"])
+    }
+
+    @Test func aRefreshStartsEveryGroupAtItsFirstPageAgain() async throws {
+        let answers = Answers([{ json(200, breakdown(routineCursor: "r1")) }, { json(200, routinePage(5, next: nil)) },
+                               { json(200, breakdown(routineCursor: "r9")) }])
+        let app = TestApp(answers.next)
+        let model = try #require(ChatViewModel(api: app.api).breakdown(for: try link(linkJSON())))
+
+        await model.load()
+        await model.loadMore(Self.routine)
+        await model.load()
+
+        guard case .loaded(let currencies) = model.state, let lira = currencies.first else { Issue.record("\(model.state)"); return }
+        #expect(model.routineRows(lira).count == 2)
+        #expect(model.hasMore(Self.routine))
     }
 
     // MARK: A transaction's insight

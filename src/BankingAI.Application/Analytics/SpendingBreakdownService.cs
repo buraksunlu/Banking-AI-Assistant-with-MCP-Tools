@@ -2,6 +2,7 @@ using BankingAI.Application.Cqrs;
 using BankingAI.Application.Investment;
 using BankingAI.Data;
 using BankingAI.Data.Enums;
+using BankingAI.Data.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace BankingAI.Application.Analytics;
@@ -25,12 +26,33 @@ public sealed record NonRoutineItem(TransactionItem Transaction, bool Eligible);
 public sealed record BreakdownInvestment(
     decimal Amount, decimal ExcludedRecent, string Method, DateOnly ValueDate, IReadOnlyList<AssetWhatIf> Assets, string Disclaimer);
 
-/// <summary>The "Rutin ve temel" group of one currency.</summary>
-public sealed record RoutineGroup(decimal Total, int Count, IReadOnlyList<RoutineItem> Items);
+/// <summary>
+/// The "Rutin ve temel" group of one currency. <c>Total</c> and <c>Count</c> are the whole group's; <c>Items</c> is its first page
+/// (IOS-14) and <c>NextCursor</c> continues it with <c>GET /api/transactions/breakdown/routine</c>, null when the page is the whole group.
+/// </summary>
+public sealed record RoutineGroup(decimal Total, int Count, IReadOnlyList<RoutineItem> Items, string? NextCursor);
 
-/// <summary>The "Rutin olmayan" group of one currency with its comparison and habit advice (lira only).</summary>
+/// <summary>
+/// The "Rutin olmayan" group of one currency with its comparison and habit advice (lira only), both over the whole group.
+/// <c>Items</c> is the first page; <c>NextCursor</c> continues it with <c>GET /api/transactions/breakdown/non-routine</c> (IOS-14).
+/// </summary>
 public sealed record NonRoutineGroup(
-    decimal Total, int Count, IReadOnlyList<NonRoutineItem> Items, BreakdownInvestment? Investment, IReadOnlyList<HabitAdvice> Advice);
+    decimal Total, int Count, IReadOnlyList<NonRoutineItem> Items, string? NextCursor, BreakdownInvestment? Investment,
+    IReadOnlyList<HabitAdvice> Advice);
+
+/// <summary>The next rows of one breakdown group, newest first; <c>NextCursor</c> is null on the group's last page (IOS-14).</summary>
+public sealed record BreakdownPage<TItem>(IReadOnlyList<TItem> Items, string? NextCursor);
+
+/// <summary>
+/// The rows of the "Rutin ve temel" group of <c>CurrencyCode</c> after <c>Cursor</c> (a group's or a page's <c>NextCursor</c>; without
+/// it the first page), over the same period and filters as the breakdown in <c>Scope</c> (IOS-14).
+/// </summary>
+public sealed record RoutineItemsQuery(SpendingBreakdownQuery Scope, string? CurrencyCode, string? Cursor)
+    : IQuery<BreakdownPage<RoutineItem>>;
+
+/// <summary>The rows of the "Rutin olmayan" group, like <see cref="RoutineItemsQuery"/> (IOS-14).</summary>
+public sealed record NonRoutineItemsQuery(SpendingBreakdownQuery Scope, string? CurrencyCode, string? Cursor)
+    : IQuery<BreakdownPage<NonRoutineItem>>;
 
 /// <summary>One currency's two groups; currencies are never added together.</summary>
 public sealed record CurrencyBreakdown(string CurrencyCode, RoutineGroup Routine, NonRoutineGroup NonRoutine);
@@ -58,6 +80,9 @@ public static class SpendingBreakdownRules
 
     /// <summary>The longest period broken down; longer ones stay a plain, paged list.</summary>
     public const int MaximumPeriodDays = 31;
+
+    /// <summary>The rows of a group on one page, as many as a plain list's page (IOS-14 K2-A).</summary>
+    public const int PageSize = 20;
 
     /// <summary>The comparison's method name in the answer.</summary>
     public const string Method = "EachOnItsOwnDay";
@@ -89,7 +114,8 @@ public static class SpendingBreakdownRules
 /// The backend decides everything; the phone only shows it.
 /// </summary>
 public sealed class SpendingBreakdownService(BankingDbContext db, PeriodResolver periodResolver, MarketPriceReader prices)
-    : IQueryHandler<SpendingBreakdownQuery, SpendingBreakdown>, IQueryHandler<TransactionInsightQuery, TransactionInsight>
+    : IQueryHandler<SpendingBreakdownQuery, SpendingBreakdown>, IQueryHandler<TransactionInsightQuery, TransactionInsight>,
+      IQueryHandler<RoutineItemsQuery, BreakdownPage<RoutineItem>>, IQueryHandler<NonRoutineItemsQuery, BreakdownPage<NonRoutineItem>>
 {
     private const string Lira = "TRY";
     // A month has about a hundred purchases at most; the breakdown is one list, so a generous cap only guards against a mistake.
@@ -97,10 +123,91 @@ public sealed class SpendingBreakdownService(BankingDbContext db, PeriodResolver
 
     private readonly PurchaseScope _purchases = new(db, periodResolver);
 
-    /// <summary>The breakdown of the period's purchases.</summary>
+    /// <summary>The breakdown of the period's purchases, each group with its first page of rows.</summary>
     /// <exception cref="ArgumentException">Invalid period, AllTime, or unknown category code.</exception>
     /// <exception cref="CustomerNotFoundException">The customer does not exist.</exception>
     public async Task<SpendingBreakdown> GetAsync(SpendingBreakdownQuery query, CancellationToken cancellationToken = default)
+    {
+        var classified = await ClassifyAsync(query, cancellationToken);
+        if (classified.TooLong)
+            return new SpendingBreakdown(classified.Period, true, null, []);
+
+        var today = periodResolver.TodayIn(classified.Scoped.TimeZone);
+        var currencies = new List<CurrencyBreakdown>();
+        foreach (var (currency, routine, nonRoutine) in classified.Currencies)
+        {
+            var eligible = nonRoutine.Where(i => i.Eligible).Select(i => i.Transaction).ToList();
+            BreakdownInvestment? investment = null;
+            IReadOnlyList<HabitAdvice> advice = [];
+            if (currency == Lira && eligible.Count > 0)
+            {
+                investment = await InvestAsync(eligible, today, cancellationToken);
+                advice = await AdviseAsync(classified.Scoped.AccountPurchases, eligible, classified.Period, classified.PeriodDays,
+                    classified.Scoped.TimeZone, cancellationToken);
+            }
+            var routinePage = Page(routine, i => i.Transaction, null);
+            var nonRoutinePage = Page(nonRoutine, i => i.Transaction, null);
+            currencies.Add(new CurrencyBreakdown(currency,
+                new RoutineGroup(routine.Sum(i => i.Transaction.Amount), routine.Count, routinePage.Items, routinePage.NextCursor),
+                new NonRoutineGroup(nonRoutine.Sum(i => i.Transaction.Amount), nonRoutine.Count, nonRoutinePage.Items,
+                    nonRoutinePage.NextCursor, investment, advice)));
+        }
+        return new SpendingBreakdown(classified.Period, false, classified.MerchantMatch, currencies);
+    }
+
+    /// <summary>The next page of a currency's "Rutin ve temel" group (IOS-14).</summary>
+    /// <exception cref="ArgumentException">
+    /// Invalid period, AllTime, a period longer than <see cref="SpendingBreakdownRules.MaximumPeriodDays"/> days, unknown category
+    /// code or currency, or a cursor that is not one.
+    /// </exception>
+    /// <exception cref="CustomerNotFoundException">The customer does not exist.</exception>
+    public async Task<BreakdownPage<RoutineItem>> RoutineItemsAsync(RoutineItemsQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var group = await GroupAsync(query.Scope, query.CurrencyCode, query.Cursor, cancellationToken);
+        return Page(group?.Routine ?? [], i => i.Transaction, query.Cursor);
+    }
+
+    /// <summary>The next page of a currency's "Rutin olmayan" group (IOS-14).</summary>
+    /// <exception cref="ArgumentException">As <see cref="RoutineItemsAsync"/>.</exception>
+    /// <exception cref="CustomerNotFoundException">The customer does not exist.</exception>
+    public async Task<BreakdownPage<NonRoutineItem>> NonRoutineItemsAsync(
+        NonRoutineItemsQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var group = await GroupAsync(query.Scope, query.CurrencyCode, query.Cursor, cancellationToken);
+        return Page(group?.NonRoutine ?? [], i => i.Transaction, query.Cursor);
+    }
+
+    /// <inheritdoc />
+    Task<BreakdownPage<RoutineItem>> IQueryHandler<RoutineItemsQuery, BreakdownPage<RoutineItem>>.HandleAsync(
+        RoutineItemsQuery query, CancellationToken cancellationToken) =>
+        RoutineItemsAsync(query, cancellationToken);
+
+    /// <inheritdoc />
+    Task<BreakdownPage<NonRoutineItem>> IQueryHandler<NonRoutineItemsQuery, BreakdownPage<NonRoutineItem>>.HandleAsync(
+        NonRoutineItemsQuery query, CancellationToken cancellationToken) =>
+        NonRoutineItemsAsync(query, cancellationToken);
+
+    // A page's currency and cursor are checked before the period is classified, so a wrong one costs no query. A page exists only
+    // for a period the breakdown itself breaks down; a longer one is the plain list's.
+    private async Task<ClassifiedCurrency?> GroupAsync(
+        SpendingBreakdownQuery scope, string? currencyCode, string? cursor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        InputRules.Currency(currencyCode, nameof(RoutineItemsQuery.CurrencyCode));
+        if (cursor is not null)
+            TransactionCursor.Parse(cursor, nameof(RoutineItemsQuery.Cursor));
+        var classified = await ClassifyAsync(scope, cancellationToken);
+        if (classified.TooLong)
+            throw new ArgumentException(
+                $"Döküm en fazla {SpendingBreakdownRules.MaximumPeriodDays} günlük dönem için verilir.", nameof(SpendingBreakdownQuery.Period));
+        return classified.Currencies.SingleOrDefault(c => c.CurrencyCode == currencyCode);
+    }
+
+    // Every group is the whole period's, classified each time (at most 31 days): whether a purchase is routine depends on the
+    // merchant's last six months, not on a column a query could page over. The rows keep the list's order, newest first.
+    private async Task<Classification> ClassifyAsync(SpendingBreakdownQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         var scoped = await _purchases.ResolveAsync(
@@ -108,7 +215,7 @@ public sealed class SpendingBreakdownService(BankingDbContext db, PeriodResolver
         var period = scoped.Period;
         var periodDays = period.EndDate.DayNumber - period.StartDate.DayNumber + 1;
         if (periodDays > SpendingBreakdownRules.MaximumPeriodDays)
-            return new SpendingBreakdown(period, true, null, []);
+            return new Classification(scoped, period, periodDays, true, null, []);
 
         var purchases = scoped.Purchases;
         if (query.CategoryCode is { } code)
@@ -123,7 +230,7 @@ public sealed class SpendingBreakdownService(BankingDbContext db, PeriodResolver
                 .Select(t => t.NormalizedMerchant!).Distinct().ToListAsync(cancellationToken);
             merchantMatch = MerchantMatcher.Match(merchant, known);
             if (merchantMatch.Status != MerchantMatchStatus.Matched)
-                return new SpendingBreakdown(period, false, merchantMatch, []);
+                return new Classification(scoped, period, periodDays, false, merchantMatch, []);
             var canonical = merchantMatch.Merchant!;
             purchases = purchases.Where(t => t.NormalizedMerchant == canonical);
         }
@@ -131,9 +238,8 @@ public sealed class SpendingBreakdownService(BankingDbContext db, PeriodResolver
         var items = await TransactionItemReader.ReadAsync(db, purchases, TransactionOrder.NewestFirst, 0, MaximumRows,
             query.CustomerId, scoped.TimeZone, cancellationToken);
         var recurring = await RecurringGroupsAsync(scoped.AccountPurchases, items, period.EndDate, scoped.TimeZone, cancellationToken);
-        var today = periodResolver.TodayIn(scoped.TimeZone);
 
-        var currencies = new List<CurrencyBreakdown>();
+        var currencies = new List<ClassifiedCurrency>();
         foreach (var currency in items.GroupBy(i => i.CurrencyCode).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             var routine = new List<RoutineItem>();
@@ -146,21 +252,31 @@ public sealed class SpendingBreakdownService(BankingDbContext db, PeriodResolver
                 else
                     nonRoutine.Add(new NonRoutineItem(item, SpendingGroups.Of(item.CategoryCode) == SpendingGroup.Discretionary));
             }
-
-            var eligible = nonRoutine.Where(i => i.Eligible).Select(i => i.Transaction).ToList();
-            BreakdownInvestment? investment = null;
-            IReadOnlyList<HabitAdvice> advice = [];
-            if (currency.Key == Lira && eligible.Count > 0)
-            {
-                investment = await InvestAsync(eligible, today, cancellationToken);
-                advice = await AdviseAsync(scoped.AccountPurchases, eligible, period, periodDays, scoped.TimeZone, cancellationToken);
-            }
-            currencies.Add(new CurrencyBreakdown(currency.Key,
-                new RoutineGroup(routine.Sum(i => i.Transaction.Amount), routine.Count, routine),
-                new NonRoutineGroup(nonRoutine.Sum(i => i.Transaction.Amount), nonRoutine.Count, nonRoutine, investment, advice)));
+            currencies.Add(new ClassifiedCurrency(currency.Key, routine, nonRoutine));
         }
-        return new SpendingBreakdown(period, false, merchantMatch, currencies);
+        return new Classification(scoped, period, periodDays, false, merchantMatch, currencies);
     }
+
+    // Keyset paging over a classified group, like the plain list's SQL (API-17): the rows strictly after the cursor's (moment, id)
+    // in newest-first order. Guid.CompareTo orders like PostgreSQL's uuid (byte by byte in written order), so equal moments
+    // continue where the database's own order would; a row that left the group since is simply not there.
+    private static BreakdownPage<TItem> Page<TItem>(IReadOnlyList<TItem> rows, Func<TItem, TransactionItem> transaction, string? cursor)
+    {
+        var after = cursor is null ? null : TransactionCursor.Parse(cursor, nameof(RoutineItemsQuery.Cursor));
+        var rest = after is null ? rows : rows.Where(r => IsAfter(transaction(r), after)).ToList();
+        var page = rest.Take(SpendingBreakdownRules.PageSize).ToList();
+        var next = rest.Count > page.Count ? TransactionCursor.After(transaction(page[^1])) : null;
+        return new BreakdownPage<TItem>(page, next);
+    }
+
+    private static bool IsAfter(TransactionItem item, TransactionCursor cursor) =>
+        item.OccurredAtUtc < cursor.OccurredAtUtc || (item.OccurredAtUtc == cursor.OccurredAtUtc && item.Id.CompareTo(cursor.Id) < 0);
+
+    private sealed record ClassifiedCurrency(string CurrencyCode, List<RoutineItem> Routine, List<NonRoutineItem> NonRoutine);
+
+    private sealed record Classification(
+        ScopedPurchases Scoped, ResolvedPeriod Period, int PeriodDays, bool TooLong, MerchantMatch? MerchantMatch,
+        IReadOnlyList<ClassifiedCurrency> Currencies);
 
     /// <summary>One transaction of the customer as the breakdown sees it.</summary>
     /// <exception cref="KeyNotFoundException">

@@ -8,7 +8,7 @@ kod, kayıt (DI) ve test seviyesinde ayrıdır.
 
 | Seviye | Ne demek | Bu projede |
 |---|---|---|
-| 1. Ayrı sözleşmeler | Komut ve sorgu nesnesi, her birinin tek işleyicisi | Var: 2 komut (PR1), 24 sorgu (PR2) |
+| 1. Ayrı sözleşmeler | Komut ve sorgu nesnesi, her birinin tek işleyicisi | Var: 2 komut (PR1), 26 sorgu (PR2'de 24; IOS-14 döküm sayfaları +2) |
 | 2. Ayrı kayıt ve yetki | Okuyan program yazma koduna ulaşamaz, veritabanı da yazmasına izin vermez | Var: MCP server'da hiç komut işleyicisi yok; MCP salt okunur `bankingai_reader` rolüyle bağlanır (PR3), testli |
 | 3. Ayrı okuma modeli | Önceden hesaplanmış tablolar/görünümler | Yok (bilinçli) |
 | 4. Ayrı veritabanı + olaylar | Yazma olay yayar, okuma tarafı sonradan güncellenir | Yok (bilinçli) |
@@ -27,10 +27,10 @@ src/BankingAI.Application/
 └── Transactions/Commands/AddTransaction.cs     AddTransactionCommand + AddTransactionHandler (POST /api/accounts/{id}/transactions)
 
 src/BankingAI.Api/Program.cs                    komut işleyicilerinin TEK kayıt yeri
-src/BankingAI.Hosting/BankingServiceCollectionExtensions.cs   ortak kurulum: 24 sorgu işleyicisi (API + MCP), AddQuery<,,>
+src/BankingAI.Hosting/BankingServiceCollectionExtensions.cs   ortak kurulum: 26 sorgu işleyicisi (API + MCP), AddQuery<,,>
 ```
 
-**Sorgu tarafı (PR2):** 24 sorgu record'u (`SpendingSummaryQuery`, `TransactionSearchQuery`, `GetAccountQuery`, …), her biri
+**Sorgu tarafı (PR2):** 24 sorgu record'u (IOS-14 ile 26: dökümün iki grubunun sayfaları, `RoutineItemsQuery` ve `NonRoutineItemsQuery`; işleyicileri `SpendingBreakdownService`) (`SpendingSummaryQuery`, `TransactionSearchQuery`, `GetAccountQuery`, …), her biri
 `IQuery<TResult>`. Ortak dönem/hesap kapsamı `SpendingQuery` silinmedi; altı harcama sorgusunun içinde `Scope` olarak durur
 (`new SpendingSummaryQuery(Spending(period, from, to, accountId))`). İşleyiciler mevcut 16 servis sınıfıdır: her biri
 `IQueryHandler<,>`'ı açık (explicit) uygular ve eski metoduna tek satırla yönlendirir; bir sınıf birden çok sorguya bakabilir
@@ -72,9 +72,9 @@ Her action yalnız kendi işleyicisini alır; imzası hangi sorguyu çalıştır
   listeye bilerek eklenmeden test kırmızı), her komutun tek işleyicisi var, hepsi API'de kayıtlı.
 - `tests/BankingAI.McpServer.Tests/CommandBoundaryTests.cs`: MCP server'ın DI kabında hiçbir komut işleyicisi yok (model bu
   server'ı sürdüğü için yazma yolu fiziksel olarak kapalı).
-- `tests/BankingAI.Api.Tests/QueryBoundaryTests.cs`: 24 sorgu var ve her birinin tam bir işleyicisi var; hiçbir sınıf hem komut hem
+- `tests/BankingAI.Api.Tests/QueryBoundaryTests.cs`: 26 sorgu var ve her birinin tam bir işleyicisi var; hiçbir sınıf hem komut hem
   sorgu işleyicisi değil; hepsi API'de kayıtlı; birden çok sorguya bakan sınıf istek başına tek örnek.
-- `tests/BankingAI.McpServer.Tests/QueryBoundaryTests.cs`: 24 sorgu işleyicisinin hepsi MCP'de de kayıtlı.
+- `tests/BankingAI.McpServer.Tests/QueryBoundaryTests.cs`: 26 sorgu işleyicisinin hepsi MCP'de de kayıtlı.
 - `tests/BankingAI.McpServer.Tests/ReadOnlyDatabaseTests.cs` (PR3): MCP'nin kendi bağlantısı tam olarak altı tabloyu okur, hiçbirini
   değiştiremez; işlem salt okunur başlar (`25006`), okuma-yazmaya çevrilse de yazma yetkiden döner (`42501`); şifre özetleri kapalı;
   API'nin (yazabilen) bağlantısıyla MCP açılmaz.

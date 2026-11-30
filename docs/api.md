@@ -328,7 +328,7 @@ ve Business hesaplar dahildir.
 | (ikisi de yoksa) | **son 3 ay** (kullanıcı kararı) |
 | `period=AllTime` | bütün geçmiş (API-17): iş gününün sonuna kadar; cevapta dönemin başı en eski işlemin yerel günü (yoksa bugün) |
 | `limit` | 1–50, varsayılan 20 |
-| `cursor` | isteğe bağlı; önceki sayfanın `nextCursor`'ı (opak metin, olduğu gibi geri gönderilir; bozuksa `400` `errors.cursor`) |
+| `cursor` | isteğe bağlı; önceki sayfanın `nextCursor`'ı (opak metin, olduğu gibi geri gönderilir; bozuksa `400` `errors.cursor`; base64 bile olmayan metin (`bozuk`) IOS-14'e kadar 500 veriyordu) |
 
 Tür/yön/kategori/merchant filtreleri bu endpoint'te yoktur (kullanıcı kararı); filtreli arama `GET /api/transactions`'tadır,
 tek hesap için `accountId` ile (ANA-09 3. parça, karar K2-A).
@@ -842,6 +842,25 @@ belirsiz, karşılaştırmaya girmez). Yalnız TRY'de `nonRoutine.investment` (u
 gram altın alınmış sayılır, `method: "EachOnItsOwnDay"`; `excludedRecent` dışarıda kalan yeni tutar; sabit `disclaimer`) ve en fazla 2
 `nonRoutine.advice` (dönem ≥ 28 gün; işyerinin dönemi son 6 tam ayın aylık ortalamasının ≥ 1,5 katı ve fark ≥ 500). Dönem zorunlu, `AllTime`
 yok; 31 günden uzun dönem `200` + `periodTooLong: true` + boş `currencies` (istemci düz listeyi gösterir). Hatalar: dönem/kategori 400, token 401.
+
+**Sayfalı satırlar (IOS-14, 30 Kasım 2026).** Her grup `total`, `count` (bütün grubun), `items` (yalnız **ilk 20 satır**, en yeni önce)
+ve `nextCursor` taşır; `nextCursor: null` grup ilk sayfaya sığdı demektir. Yatırım karşılaştırması ve öneriler yine bütün grup
+üzerindendir. Sonraki satırlar aşağıdaki iki uçtan gelir.
+
+### `GET /api/transactions/breakdown/routine` ve `GET /api/transactions/breakdown/non-routine` (IOS-14)
+
+`?period=…` ya da `?from=…&to=…` `[&categoryCode=…][&merchant=…]` `&currencyCode=TRY` `[&cursor=…]`: bir grubun (`routine` = "Rutin ve
+temel", `non-routine` = "Rutin olmayan") o para birimindeki sonraki sayfası. Dönem ve filtreler dökümünkiyle aynı gönderilir; `cursor`
+grubun ya da önceki sayfanın `nextCursor`'ıdır (yoksa ilk sayfa). Cevap `{ "items": [...], "nextCursor": "..." | null }`; satırlar
+dökümdekiyle aynı biçimde (`routine`: `transaction` + `reason` + `installment`; `non-routine`: `transaction` + `eligible`), sayfa başına en
+fazla 20.
+
+- Rutin kararı bir sütun değil (işyerinin son 6 ayına bakılır), bu yüzden sunucu her sayfada dönemi yeniden sınıflandırır (en fazla 31
+  gün) ve satırları imlecin `(OccurredAt, Id)`'sinden sonrası olarak keser (API-17'deki işlem listesiyle aynı imleç ve sıra).
+- Hatalar (400, alan adıyla): `currencyCode` yok ya da TRY/USD/EUR/GBP değil, `cursor` bozuk, dönem yok ya da 31 günden uzun (o
+  dönemin satırları düz işlem listesindedir); token yoksa 401. Uyan işlemi olmayan para birimi boş son sayfadır.
+- Sınır: sayfalar arasında aynı döneme yeni harcama yazılırsa (canlı simülatör) imleç tekrarsız devam eder; yeni satır ve döküm üstündeki
+  adet bir sonraki yenilemede görünür.
 
 ### `GET /api/transactions/{id}/insight` (DEMO-02 PR1)
 

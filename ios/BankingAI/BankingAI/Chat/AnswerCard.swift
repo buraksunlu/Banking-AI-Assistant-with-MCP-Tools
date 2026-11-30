@@ -86,7 +86,7 @@ private struct MoreLine: View {
     }
 }
 
-/// The answer's transactions inside its card (Bulgu 1): the first page of the link's own search, its first five rows (each opens
+/// The answer's transactions inside its card (Bulgu 1): only the first five rows of the link's own search (each opens
 /// its detail), and the whole list when there are more. The rows and the count are the backend's; the phone adds nothing up.
 private struct CardTransactions: View {
     let link: AssistantLink
@@ -147,7 +147,7 @@ private struct CardTransactions: View {
                 }
             }
         }
-        .task { if model.items.isEmpty { await model.loadMore() } }
+        .task { await model.loadPreview(CardDisplay.previewRows) }
     }
 }
 

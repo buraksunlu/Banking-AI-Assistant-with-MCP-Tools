@@ -2881,6 +2881,224 @@
         ]
       }
     },
+    "/api/transactions/breakdown/routine": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "`GET /api/transactions/breakdown/routine` (IOS-14)",
+        "description": "`GET /api/transactions/breakdown/routine` (IOS-14): the next page of a currency's \"Rutin ve temel\" rows, after\ncursor (a group's or a page's `nextCursor`; without it the first page). The period, category and\nmerchant are the breakdown's own; a period longer than 31 days is a 400, its rows are the plain list's.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "categoryCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "merchant",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currencyCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreakdownPageOfRoutineItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: a field-by-field list in errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token (unauthorized) or the customer no longer exists (session_invalid).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error, without any detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/transactions/breakdown/non-routine": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "`GET /api/transactions/breakdown/non-routine` (IOS-14)",
+        "description": "`GET /api/transactions/breakdown/non-routine` (IOS-14): the next page of a currency's \"Rutin olmayan\" rows, like\n`breakdown/routine`.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "categoryCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "merchant",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currencyCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreakdownPageOfNonRoutineItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: a field-by-field list in errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid token (unauthorized) or the customer no longer exists (session_invalid).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error, without any detail.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/transactions/{id}/insight": {
       "get": {
         "tags": [
@@ -3676,6 +3894,50 @@
           }
         },
         "description": "\"Had this been invested\" for lira purchases (DEMO-02 K1): every purchase bought on its own day, valued on the customer's today.\n`Amount` is what was compared; `ExcludedRecent` the eligible spending younger than\nint SpendingBreakdownRules.MinimumAgeDays days, left out. No assets when everything was too recent."
+      },
+      "BreakdownPageOfNonRoutineItem": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NonRoutineItem"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The next rows of one breakdown group, newest first; `NextCursor` is null on the group's last page (IOS-14)."
+      },
+      "BreakdownPageOfRoutineItem": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoutineItem"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The next rows of one breakdown group, newest first; `NextCursor` is null on the group's last page (IOS-14)."
       },
       "BudgetCheck": {
         "required": [
@@ -5649,6 +5911,7 @@
           "total",
           "count",
           "items",
+          "nextCursor",
           "investment",
           "advice"
         ],
@@ -5672,6 +5935,12 @@
               "$ref": "#/components/schemas/NonRoutineItem"
             }
           },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "investment": {
             "oneOf": [
               {
@@ -5689,7 +5958,7 @@
             }
           }
         },
-        "description": "The \"Rutin olmayan\" group of one currency with its comparison and habit advice (lira only)."
+        "description": "The \"Rutin olmayan\" group of one currency with its comparison and habit advice (lira only), both over the whole group.\n`Items` is the first page; `NextCursor` continues it with `GET /api/transactions/breakdown/non-routine` (IOS-14)."
       },
       "NonRoutineItem": {
         "required": [
@@ -6043,7 +6312,8 @@
         "required": [
           "total",
           "count",
-          "items"
+          "items",
+          "nextCursor"
         ],
         "type": "object",
         "properties": {
@@ -6064,9 +6334,15 @@
             "items": {
               "$ref": "#/components/schemas/RoutineItem"
             }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
-        "description": "The \"Rutin ve temel\" group of one currency."
+        "description": "The \"Rutin ve temel\" group of one currency. `Total` and `Count` are the whole group's; `Items` is its first page\n(IOS-14) and `NextCursor` continues it with `GET /api/transactions/breakdown/routine`, null when the page is the whole group."
       },
       "RoutineItem": {
         "required": [

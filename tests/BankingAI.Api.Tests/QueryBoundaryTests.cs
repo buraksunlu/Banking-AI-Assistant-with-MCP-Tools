@@ -10,7 +10,7 @@ namespace BankingAI.Api.Tests;
 public sealed class QueryBoundaryTests
 {
     // 14 query records that existed before ARCH-01 plus 10 that gave the shared SpendingQuery and the bare ids a type of their own.
-    private const int QueryCount = 24;
+    private const int QueryCount = 26;
 
     private static readonly Type[] ApplicationTypes = typeof(IQueryHandler<,>).Assembly.GetTypes()
         .Where(type => type is { IsClass: true, IsAbstract: false })

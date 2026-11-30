@@ -978,3 +978,21 @@ http://127.0.0.1:7300/api/event` (`presentation/server.py`) → `GET /api/events
   durdurma hata diye bildirilince ve süre tam saniyeye yuvarlanınca testler kırıldı; olay bağlantısı DEBUG dışına alınınca sürüm derlemesi
   tip denetiminde kırıldı (`DemoEvents` yok). Not: Release derlemesi bundan bağımsız olarak derleyicinin iyileştiricisinde `ListLoader`
   deinit'inde çöküyor (main'de de; ayrı düzeltme).
+
+## iOS-ag: dökümde ve sohbet kartında kaydırdıkça yükleme (IOS-14; 30 Kasım 2026)
+
+- Sohbetteki harcama bağlantısının dökümü artık her grubun ilk 20 satırıyla gelir (canlı veride bir ayda ~100 harcama tek seferde
+  geliyordu). `BreakdownViewModel` grup başına (`BreakdownGroupKey`: para birimi + rutin/rutin olmayan) imleç, sonraki sayfaların satırları
+  ve sayfa hatası tutar; `routineRows`/`nonRoutineRows` ilk sayfa + sonrakiler. `BreakdownView` her grubun tembel yığınının sonuna
+  "Tüm işlemler"deki gibi iskelet satır koyar; satır görününce `loadMore(key)` (`GET /api/transactions/breakdown/routine` ya da
+  `non-routine`, dönem/kategori/işyeri + `currencyCode` + `cursor`). Başlıktaki adet · toplam ve yatırım kartı backend'in bütün grubudur,
+  telefon sayfaları toplamaz.
+- Başarısız sayfa satırları silmez, grubun sonunda "Tekrar dene" bandı çıkar; aynı imleç yeniden istenir. Yenileme her grubu ilk sayfaya
+  döndürür; yenilemeden önce başlamış bir sayfanın cevabı atılır (`generation`).
+- Sohbet kartı (`CardTransactions`) 5 satır gösterdiği için 5 satır ister (`TransactionHistoryViewModel.loadPreview(5)`, `limit=5`; K3-B);
+  "Tümünü göster" listesi yine 20'şer sayfalar. Profil → "Tüm işlemler" zaten 20'şer yükleniyordu (API-17, `TransactionRows`), kod değişmedi.
+- Testler `BreakdownTests` (+4: sayfa isteği ve sırası, tam grup istemez, hata + tekrar, yenileme) ve
+  `TransactionHistoryViewModelTests` (+1: önizleme yalnız 5 satır ister, sayfalamaz). iOS 348 → 353 test (xcresult). Kasıtlı bozmalar (5/5 yakalandı): yenileme eski
+  sayfaları tutar, sayfa para birimsiz istenir, sayfa hatası gösterilmez, imleç ilerlemez, önizleme tam sayfa ister. Kaydırınca
+  isteğin gerçekten iskelet satır görününce gittiği simülatörde henüz denenmedi.
+

@@ -126,7 +126,7 @@ BankingAI.Data.Tests ───────────────────�
 `BankingAI.Hosting` (MCP-a K8-A) API ile MCP server'ın ortak kurulumudur: `JwtSettings`, `BusinessClock`,
 `ClaimsPrincipalExtensions` (`GetCustomerId`), `BankingJson` (+ `StrictEnumConverter`) ve `AddBankingCore()` (DbContext,
 saat, JWT, varsayılan token politikası, **yalnız okuma** servisleri) + `EnsureBankingCoreSettings()`. Okumalar CQRS sorgusudur (`IQuery<T>`/`IQueryHandler<,>`,
-`AddQuery<…>` ile kayıt, 24 sorgu), yazma işleri CQRS komutudur (ARCH-01, `docs/cqrs.md`): `Application/Cqrs` (`ICommand<T>`, `ICommandHandler<,>`), `Accounts/Commands/OpenAccount`,
+`AddQuery<…>` ile kayıt, 26 sorgu), yazma işleri CQRS komutudur (ARCH-01, `docs/cqrs.md`): `Application/Cqrs` (`ICommand<T>`, `ICommandHandler<,>`), `Accounts/Commands/OpenAccount`,
 `Transactions/Commands/AddTransaction`; komut işleyicileri ve `TokenIssuer` yalnız API'de kayıtlıdır (`CommandBoundaryTests`, iki projede). MCP server kendi
 `BANKINGAI_MCP_CONNECTION_STRING` bağlantısıyla salt okunur `bankingai_reader` rolüne bağlanır, yazabilen rolle açılmaz (ARCH-01 PR3).
 

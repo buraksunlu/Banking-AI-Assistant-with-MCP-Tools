@@ -228,6 +228,7 @@ public sealed class TransactionSearchEndpointTests
     [InlineData("limit=0", "limit", "1 ile 50 arasında olmalı.")]
     [InlineData("limit=51", "limit", "1 ile 50 arasında olmalı.")]
     [InlineData("cursor=abc", "cursor", "Geçersiz sayfa imleci.")]
+    [InlineData("cursor=bozuk", "cursor", "Geçersiz sayfa imleci.")] // not even base64: once a 500 (IOS-14 finding)
     [InlineData("cursor=AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "cursor", "Geçersiz sayfa imleci.")]
     [InlineData("onlyUnclassified=evet", "onlyUnclassified", "'evet' geçerli bir değer değil.")]
     [InlineData("from=2026-10-01&to=2026-10-10", "period", "Dönem adı ile tarih aralığı birlikte verilemez.")]
