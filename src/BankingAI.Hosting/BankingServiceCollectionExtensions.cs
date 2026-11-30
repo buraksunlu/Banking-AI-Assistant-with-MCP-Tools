@@ -28,14 +28,15 @@ public static class BankingServiceCollectionExtensions
 
     /// <summary>
     /// Registers the shared services. Settings are read lazily from configuration, so test hosts can override them;
-    /// <see cref="EnsureBankingCoreSettings"/> checks them at startup.
+    /// <see cref="EnsureBankingCoreSettings"/> checks them at startup. <paramref name="connectionStringKey"/> names the
+    /// setting the database connection is read from: the API's own, or the MCP server's read-only one (ARCH-01 PR3).
     /// </summary>
-    public static IServiceCollection AddBankingCore(this IServiceCollection services)
+    public static IServiceCollection AddBankingCore(this IServiceCollection services, string connectionStringKey = ConnectionStringKey)
     {
         // One DbContext per request (scoped); never shared between requests. Migrations are never applied here:
         // schema changes only run through the CLI.
         services.AddDbContext<BankingDbContext>((provider, options) =>
-            options.UseNpgsql(provider.GetRequiredService<IConfiguration>()[ConnectionStringKey]));
+            options.UseNpgsql(provider.GetRequiredService<IConfiguration>()[connectionStringKey]));
 
         // Security keeps the real clock, so tokens never look expired; business time (analytics periods, new
         // transactions) may be fixed to the demo moment with BANKINGAI_DEMO_NOW (decision ANA-09 2-A).
@@ -112,10 +113,10 @@ public static class BankingServiceCollectionExtensions
     /// and the demo moment are read and checked here.
     /// </summary>
     /// <exception cref="InvalidOperationException">A required setting is missing or invalid.</exception>
-    public static void EnsureBankingCoreSettings(this WebApplication app)
+    public static void EnsureBankingCoreSettings(this WebApplication app, string connectionStringKey = ConnectionStringKey)
     {
-        if (string.IsNullOrWhiteSpace(app.Configuration[ConnectionStringKey]))
-            throw new InvalidOperationException($"Set {ConnectionStringKey} before starting.");
+        if (string.IsNullOrWhiteSpace(app.Configuration[connectionStringKey]))
+            throw new InvalidOperationException($"Set {connectionStringKey} before starting.");
         app.Services.GetRequiredService<JwtSettings>();
         app.Services.GetRequiredService<BusinessClock>();
     }

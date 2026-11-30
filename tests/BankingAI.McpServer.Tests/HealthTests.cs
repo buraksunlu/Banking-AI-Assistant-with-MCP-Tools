@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using BankingAI.Hosting;
 using Xunit;
 
 namespace BankingAI.McpServer.Tests;
@@ -32,7 +31,7 @@ public sealed class HealthTests
     public async Task Health_is_503_when_the_database_cannot_be_reached()
     {
         var (status, body) = await GetAsync(
-            (BankingServiceCollectionExtensions.ConnectionStringKey, "Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=1"));
+            (ReadOnlyDatabase.ConnectionStringKey, "Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=1"));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
         Assert.Equal("""{"status":"unavailable","database":false}""", JsonDocument.Parse(body).RootElement.GetRawText());

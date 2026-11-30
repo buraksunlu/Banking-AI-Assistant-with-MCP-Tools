@@ -9,7 +9,7 @@ kod, kayıt (DI) ve test seviyesinde ayrıdır.
 | Seviye | Ne demek | Bu projede |
 |---|---|---|
 | 1. Ayrı sözleşmeler | Komut ve sorgu nesnesi, her birinin tek işleyicisi | Var: 2 komut (PR1), 24 sorgu (PR2) |
-| 2. Ayrı kayıt | Okuyan program yazma koduna ulaşamaz | Var: MCP server'da hiç komut işleyicisi yok, testli |
+| 2. Ayrı kayıt ve yetki | Okuyan program yazma koduna ulaşamaz, veritabanı da yazmasına izin vermez | Var: MCP server'da hiç komut işleyicisi yok; MCP salt okunur `bankingai_reader` rolüyle bağlanır (PR3), testli |
 | 3. Ayrı okuma modeli | Önceden hesaplanmış tablolar/görünümler | Yok (bilinçli) |
 | 4. Ayrı veritabanı + olaylar | Yazma olay yayar, okuma tarafı sonradan güncellenir | Yok (bilinçli) |
 
@@ -75,6 +75,25 @@ Her action yalnız kendi işleyicisini alır; imzası hangi sorguyu çalıştır
 - `tests/BankingAI.Api.Tests/QueryBoundaryTests.cs`: 24 sorgu var ve her birinin tam bir işleyicisi var; hiçbir sınıf hem komut hem
   sorgu işleyicisi değil; hepsi API'de kayıtlı; birden çok sorguya bakan sınıf istek başına tek örnek.
 - `tests/BankingAI.McpServer.Tests/QueryBoundaryTests.cs`: 24 sorgu işleyicisinin hepsi MCP'de de kayıtlı.
+- `tests/BankingAI.McpServer.Tests/ReadOnlyDatabaseTests.cs` (PR3): MCP'nin kendi bağlantısı tam olarak altı tabloyu okur, hiçbirini
+  değiştiremez; işlem salt okunur başlar (`25006`), okuma-yazmaya çevrilse de yazma yetkiden döner (`42501`); şifre özetleri kapalı;
+  API'nin (yazabilen) bağlantısıyla MCP açılmaz.
+
+## Veritabanı rolü (PR3)
+
+MCP server API'nin bağlantısını kullanmaz: `BANKINGAI_MCP_CONNECTION_STRING` ile `bankingai_reader` rolüne bağlanır
+(`src/BankingAI.McpServer/ReadOnlyDatabase.cs`, `AddBankingCore(ReadOnlyDatabase.ConnectionStringKey)`). Rol
+`scripts/db-reader-role.sql` ile kurulur (`scripts/db-reader-role.sh`, iki veritabanında; tekrar çalıştırılabilir):
+
+- **İzin listesi:** `Accounts`, `Customers`, `Transactions`, `TransactionCategories`, `MarketAssets`, `DailyMarketPrices` için yalnız
+  `SELECT`. Varsayılan yetki yok: yeni bir tablo betiğe bilerek eklenene kadar kapalıdır (araç testleri kırmızıyla hatırlatır).
+  `CustomerCredentials` (şifre özetleri) ve migration geçmişi kapalı.
+- **İki katman:** yetkiler (veritabanının zorladığı asıl kural) ve varsayılan salt okunur işlem (oturum kapatabilir; ikinci katman).
+- **Açılış denetimi:** veritabanı cevap veriyorsa ve bağlanılan rol bir tabloyu değiştirebiliyorsa ya da işlemleri salt okunur
+  başlamıyorsa MCP açılmaz (kopyalanmış sahip bağlantısına karşı). Veritabanı açılışta kapalıysa sunucu açılır, `/health` 503 döner;
+  koruma o zaman her sorguda veritabanının kendi yetki kontrolündedir.
+- **Rol neden migration değil:** roller veritabanına değil PostgreSQL sunucusuna aittir ve şifre taşır; betiği container'ın yönetici
+  rolü (`bankingai`) çalıştırır, uygulamanın rolü (`bankingai_foundation`) rol oluşturamaz.
 
 ## Kararlar
 
@@ -99,6 +118,7 @@ Her action yalnız kendi işleyicisini alır; imzası hangi sorguyu çalıştır
 3. `CommandBoundaryTests.KnownHandlers` listesine ekle.
 4. Controller komutu kurup işleyiciye verir; müşteri yalnız `User.GetCustomerId()`'den.
 
-## Sırada
+## Durum
 
-- PR3: MCP server için yalnız `SELECT` yetkili PostgreSQL rolü (ayrımı veritabanı yetkisine indirir; SEC-04 kanıtı).
+ARCH-01 tamam (PR1 komutlar, PR2 sorgular, PR3 veritabanı rolü). İstenirse sonraki adım her sorguyu ayrı sınıfa bölmek
+(eski metotlar ve `HandleAsync`'in iki adı kalkar).

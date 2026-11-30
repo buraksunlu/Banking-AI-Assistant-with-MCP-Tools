@@ -76,6 +76,16 @@ SwiftUI ──(Bearer token)──► API ──(aynı token, HTTP header)──
   `UseRateLimiter`); giriş sınırı IP'ye bakmaya devam eder. AI servisine yalnız .NET ulaşabildiği (127.0.0.1) sürece
   ikinci bir sınır gerekmez.
 
+### MCP'nin veritabanı rolü (ARCH-01 PR3, SEC-04'ün veritabanı katmanı, 30 Kasım 2026)
+
+- Modelin sürdüğü MCP server `BANKINGAI_MCP_CONNECTION_STRING` ile salt okunur `bankingai_reader` rolüne bağlanır; API'nin rolünü hiç
+  görmez. Rol altı tabloyu okur, hiçbirine yazamaz, `CustomerCredentials`'ı göremez; işlemleri salt okunur başlar
+  (`scripts/db-reader-role.sql`, `docs/cqrs.md` "Veritabanı rolü"). Yazabilen bir rolle MCP açılmaz.
+- Kanıt: `tests/BankingAI.McpServer.Tests/ReadOnlyDatabaseTests.cs` (6 test) ve canlı veritabanında elle deneme (30 Kasım 2026):
+  okuma 3.894 işlem; `UPDATE` → `cannot execute UPDATE in a read-only transaction`; `BEGIN READ WRITE` ile → `permission denied for
+  table Accounts`; `CustomerCredentials` → `permission denied`.
+- Kod tarafındaki katman: MCP'de hiçbir komut işleyicisi kayıtlı değil (`CommandBoundaryTests`).
+
 ### Müşteri izolasyonu kanıtı (SEC-02, 19 Kasım 2026)
 
 - `tests/BankingAI.Api.Tests/IsolationTests.cs`: hesap ya da işlem kimliği (`id`, `accountId`) alan bütün uçlar API'nin gerçek route

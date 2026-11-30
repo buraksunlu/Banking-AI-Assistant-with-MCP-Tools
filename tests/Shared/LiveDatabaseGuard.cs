@@ -24,7 +24,14 @@ internal static class LiveDatabaseGuard
                 $"Tests must not run against the live database '{database}'. Point {ConnectionStringKey} at the fixed demo database.");
     }
 
+    /// <summary>The MCP server's read-only connection (ARCH-01 PR3); its tests must stay off the live database too.</summary>
+    public const string McpConnectionStringKey = "BANKINGAI_MCP_CONNECTION_STRING";
+
     // Runs when the test assembly loads, before any test or fixture opens a connection.
     [ModuleInitializer]
-    internal static void CheckOnLoad() => EnsureNotLive(Environment.GetEnvironmentVariable(ConnectionStringKey));
+    internal static void CheckOnLoad()
+    {
+        EnsureNotLive(Environment.GetEnvironmentVariable(ConnectionStringKey));
+        EnsureNotLive(Environment.GetEnvironmentVariable(McpConnectionStringKey));
+    }
 }

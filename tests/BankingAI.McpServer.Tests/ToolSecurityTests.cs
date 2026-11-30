@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using BankingAI.Hosting;
 using Xunit;
 using static BankingAI.Application.Tests.DemoData;
 
@@ -77,7 +76,7 @@ public sealed class ToolSecurityTests
     {
         // A database that cannot be reached: the connection details must never reach the caller.
         await using var server = McpTestServer.Create(settings:
-            (BankingServiceCollectionExtensions.ConnectionStringKey, "Host=127.0.0.1;Port=1;Database=x;Username=secretuser;Password=secretpass;Timeout=1"));
+            (ReadOnlyDatabase.ConnectionStringKey, "Host=127.0.0.1;Port=1;Database=x;Username=secretuser;Password=secretpass;Timeout=1"));
         await using var client = await McpTestServer.ConnectAsync(server, Ada);
 
         var (code, message) = McpTestServer.Error(await McpTestServer.CallAsync(client, "get_spending_summary", """{"period":"ThisMonth"}"""));

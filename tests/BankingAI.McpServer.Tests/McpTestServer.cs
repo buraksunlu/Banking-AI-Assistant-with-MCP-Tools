@@ -21,8 +21,8 @@ internal static class McpTestServer
 {
     public static WebApplicationFactory<Program> Create(CapturedLogs? logs = null, params (string Key, string Value)[] settings)
     {
-        Assert.False(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(BankingServiceCollectionExtensions.ConnectionStringKey)),
-            "MCP testleri için önce .env ortam değişkenlerini yükleyin.");
+        Assert.False(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ReadOnlyDatabase.ConnectionStringKey)),
+            "MCP testleri için önce .env ortam değişkenlerini yükleyin (BANKINGAI_MCP_CONNECTION_STRING, scripts/db-reader-role.sh).");
         Assert.False(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(JwtSettings.SigningKeyKey)),
             "MCP testleri için önce .env ortam değişkenlerini yükleyin.");
         return new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
