@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using BankingAI.Api.Validation;
 using BankingAI.Hosting.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
@@ -107,6 +108,9 @@ public static class ApiDocument
             }
             return Task.CompletedTask;
         });
+
+        // Request bodies: required fields and allowed values come from their FluentValidation validators (API-18).
+        options.AddSchemaTransformer(RequestSchemas.ApplyAsync);
     }
 
     private const int MaximumTitleLength = 80;

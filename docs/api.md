@@ -81,6 +81,25 @@ bir API örneği aynı veriyi okur).
   açarken `balance` göndermek sessizce yok sayılmaz, reddedilir. Okuma istekleri ve login bu kurala tabi değil.
 - Alan adları camelCase'dir (ASP.NET varsayılanı).
 
+## İstek doğrulama: FluentValidation (API-18, 30 Kasım 2026, mentör isteği)
+
+Dört istek gövdesinin (`LoginRequest`, `CreateAccountRequest`, `CreateTransactionRequest`, `AssistantMessageRequest`) kuralları
+attribute yerine `src/BankingAI.Api/Validation/` altındaki FluentValidation doğrulayıcılarındadır (`FluentValidation` 12.2.0, Apache-2.0).
+
+- **Çalıştığı yer:** global `RequestValidationFilter` (K2-A). ASP.NET gövdeyi bağladıktan sonra gövdenin `IValidator<T>`'sini çalıştırır,
+  hataları bugünkü 400 biçimine (`ApiValidation.InvalidModelState`: camelCase alan, Türkçe mesaj) koyar; controller'larda doğrulama kodu
+  yok. JSON ve bağlama hataları (bozuk JSON, tanınmayan alan, sayı yerine metin) daha önce ASP.NET'in kendi kontrolünde cevaplanır.
+  Doğrulayıcısı olmayan gövde handler'a ulaşmaz (filtre hata verir; `RequestValidatorSweepTests` bunu önler).
+- **Kurallar yeniden kullanılır (K3-A):** uzunluk ve tutar kuralları `InputRules.Text`/`Money`'den `.Satisfies(...)` ile, para birimi
+  listesi `InputRules.Currencies`'ten `.OneOf(...)` ile gelir (API'deki kopya kalktı). Mesajlar değişmedi.
+- **Hata toplama (K5-A):** bir alan içinde ilk başarısız kural durur (boş para biriminde yalnız `Zorunlu alan.`); farklı alanların hataları
+  birlikte döner (önceden alanlar arası kurallar alan kuralları geçince çalışıyordu).
+- **Belge (K4-A):** `RequestSchemas` dönüştürücüsü koşulsuz `NotNull`/`NotEmpty`'yi `required`'a, `OneOf`'u `enum`'a çevirir;
+  `currencyCode` artık izin verilen dört değeri belgede gösterir. .NET'in "nullable olmayan string zorunludur" kuralı kapalı
+  (`SuppressImplicitRequiredAttributeForNonNullableReferenceTypes`), tek kaynak doğrulayıcılardır.
+- Sorgu parametreleri (`period`, `limit`, …) bu adımda değişmedi (`PeriodParameters`, servis kuralları); servis ve veritabanı katmanındaki
+  doğrulama da yerinde (katmanlı savunma).
+
 ## Hata cevapları (API-13, 13 Ekim 2026, kullanıcı kararları)
 
 Her hata aynı biçimdedir: **ProblemDetails** (RFC 9457), içerik tipi `application/problem+json`, Türkçe `title`,

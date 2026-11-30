@@ -1,7 +1,7 @@
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BankingAI.Api.Controllers;
+using BankingAI.Api.Validation;
 using BankingAI.Application.Accounts;
 using BankingAI.Data.Enums;
 using Xunit;
@@ -78,7 +78,8 @@ public sealed class AccountContractTests
     {
         var request = new CreateAccountRequest { AccountName = accountName!, CurrencyCode = currencyCode };
 
-        Assert.Equal(valid, Validator.TryValidateObject(request, new ValidationContext(request), [], validateAllProperties: true));
+        // API-18: the rules live in the FluentValidation validator the API runs on every body.
+        Assert.Equal(valid, new CreateAccountRequestValidator().Validate(request).IsValid);
     }
 
     [Fact]
@@ -87,7 +88,7 @@ public sealed class AccountContractTests
         static bool Valid(int length)
         {
             var request = new CreateAccountRequest { AccountName = new string('a', length), CurrencyCode = "TRY" };
-            return Validator.TryValidateObject(request, new ValidationContext(request), [], validateAllProperties: true);
+            return new CreateAccountRequestValidator().Validate(request).IsValid;
         }
 
         Assert.True(Valid(100));

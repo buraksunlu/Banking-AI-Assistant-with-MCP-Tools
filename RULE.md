@@ -937,6 +937,11 @@ Her önemli geliştirme sonunda mevcut proje durumunu takip et.
 Şunları güncel tut:
 
 COMPLETED
+- İstek doğrulama FluentValidation'a geçti (API-18, 30 Kasım 2026, `api-18-fluentvalidation`; mentör isteği; K1-A K2-A K3-A K4-A K5-A K6-A;
+  docs/api.md "İstek doğrulama"): dört gövde `Api/Validation/*Validator` (FluentValidation 12.2.0), global `RequestValidationFilter`
+  (doğrulayıcısız gövde handler'a ulaşmaz), `RequestRules.Satisfies` ile `InputRules` yeniden kullanımı, `OneOf` + tek para birimi listesi
+  `InputRules.Currencies`, `RequestSchemas` belge dönüştürücüsü (`required`, `enum`), .NET'in örtük zorunluluğu kapalı. Attribute'lar,
+  `IValidatableObject` ve `ApiValidation.Rule` kalktı. Mesajlar aynı; alanların hataları artık birlikte döner.
 - MCP'nin salt okunur veritabanı rolü (ARCH-01 PR3, 30 Kasım 2026, `arch-01c-readonly-role`; R1-A R2-A R3-A R4-A R5-A R6-A; docs/cqrs.md
   "Veritabanı rolü", docs/security.md): MCP `BANKINGAI_MCP_CONNECTION_STRING` ile `bankingai_reader` rolüne bağlanır
   (`AddBankingCore(connectionStringKey)`); rol altı tabloda yalnız SELECT, varsayılan yetki yok, `CustomerCredentials` kapalı, işlemler
