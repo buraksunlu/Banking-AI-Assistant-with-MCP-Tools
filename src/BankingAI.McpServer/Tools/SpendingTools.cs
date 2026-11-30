@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using BankingAI.Application.Analytics;
+using BankingAI.Application.Cqrs;
 using BankingAI.Hosting.Security;
 using ModelContextProtocol.Server;
 
@@ -8,7 +9,7 @@ namespace BankingAI.McpServer.Tools;
 
 /// <summary>
 /// The spending tools (MCP-05, MCP-07, MCP-25; MCP-08, MCP-09, MCP-10, MCP-24; UX-01 PR3). Each one reads the customer from the token,
-/// calls the same Application service as the API (decision K6-A) and returns the same result shape (K9-A). The first three
+/// runs the same query handler as the API (decision K6-A; ARCH-01) and returns the same result shape (K9-A). The first three
 /// descriptions are the ones the model was measured with in AI-14a (12 of 12), moved word for word (K3-A); the others are
 /// the texts of the MCP-08 tool-selection eval.
 /// </summary>
@@ -19,9 +20,16 @@ namespace BankingAI.McpServer.Tools;
 /// </remarks>
 [McpServerToolType]
 public sealed class SpendingTools(
-    IHttpContextAccessor httpContext, SpendingSummaryService summaries, CategoryBreakdownService categories,
-    MerchantSpendingService merchants, HighestTransactionsService highest, SpendingComparisonService comparisons,
-    CategorySpendingService categoryDetails, ILogger<SpendingTools> logger)
+    IHttpContextAccessor httpContext,
+    IQueryHandler<SpendingSummaryQuery, SpendingSummary> summaries,
+    IQueryHandler<CategoryBreakdownQuery, CategoryBreakdown> categories,
+    IQueryHandler<CategorySpendingQuery, CategorySpendingDetail> categoryDetails,
+    IQueryHandler<MerchantSpendingQuery, MerchantSpendingResult> merchantSpending,
+    IQueryHandler<MerchantBreakdownQuery, MerchantBreakdown> merchantBreakdown,
+    IQueryHandler<HighestTransactionsQuery, HighestTransactions> highest,
+    IQueryHandler<SpendingComparisonQuery, SpendingComparison> comparisons,
+    IQueryHandler<SpendingTrendQuery, SpendingTrend> trends,
+    ILogger<SpendingTools> logger)
 {
     /// <summary>The period meanings, added to every description: this is how the model picked the right one.</summary>
     public const string PeriodHelp =
@@ -37,14 +45,14 @@ public sealed class SpendingTools(
         + "soruları için ilk tercih. " + PeriodHelp)]
     public Task<SpendingSummary> GetSpendingSummaryAsync(
         ToolPeriod period, string? from = null, string? to = null, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => summaries.GetAsync(Spending(period, from, to), cancellationToken), logger);
+        ToolErrors.RunAsync(() => summaries.HandleAsync(new SpendingSummaryQuery(Spending(period, from, to)), cancellationToken), logger);
 
     /// <summary><c>get_category_breakdown</c>: spending per category and currency, largest first.</summary>
     [McpServerTool(Name = "get_category_breakdown", ReadOnly = true, Destructive = false, UseStructuredContent = true)]
     [Description("Bir dönemdeki harcamanın kategorilere dağılımını döndürür. " + PeriodHelp)]
     public Task<CategoryBreakdown> GetCategoryBreakdownAsync(
         ToolPeriod period, string? from = null, string? to = null, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => categories.GetAsync(Spending(period, from, to), cancellationToken), logger);
+        ToolErrors.RunAsync(() => categories.HandleAsync(new CategoryBreakdownQuery(Spending(period, from, to)), cancellationToken), logger);
 
     /// <summary>
     /// <c>get_category_spending</c>: one category in detail (UX-01 PR3): the period against the one before it, its merchants,
@@ -58,7 +66,8 @@ public sealed class SpendingTools(
         + "SUBSCRIPTION=abonelik, TRAVEL=seyahat, HEALTH=sağlık, OTHER=diğer. " + PeriodHelp)]
     public Task<CategorySpendingDetail> GetCategorySpendingAsync(
         ToolCategory categoryCode, ToolPeriod period, string? from = null, string? to = null, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => categoryDetails.GetAsync(Spending(period, from, to), categoryCode.ToString(), cancellationToken), logger);
+        ToolErrors.RunAsync(
+            () => categoryDetails.HandleAsync(new CategorySpendingQuery(Spending(period, from, to), categoryCode.ToString()), cancellationToken), logger);
 
     /// <summary>
     /// <c>get_merchant_spending</c>: spending at one merchant. The text is matched against the customer's own merchants;
@@ -69,14 +78,14 @@ public sealed class SpendingTools(
     public Task<MerchantSpendingResult> GetMerchantSpendingAsync(
         // 150 is the API's limit for a merchant name (Transactions.NormalizedMerchant); blank text is the service's rule.
         [MinLength(1), MaxLength(150)] string merchant, ToolPeriod period, string? from = null, string? to = null, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => merchants.GetSpendingAsync(Spending(period, from, to), merchant, cancellationToken), logger);
+        ToolErrors.RunAsync(() => merchantSpending.HandleAsync(new MerchantSpendingQuery(Spending(period, from, to), merchant), cancellationToken), logger);
 
     /// <summary><c>get_merchant_breakdown</c>: spending per merchant and currency, largest first (MCP-08).</summary>
     [McpServerTool(Name = "get_merchant_breakdown", ReadOnly = true, Destructive = false, UseStructuredContent = true)]
     [Description("Bir dönemdeki harcamanın işyerlerine (merchant) dağılımını en çoktan aza döndürür; \"en çok nereye harcadım\" soruları için. " + PeriodHelp)]
     public Task<MerchantBreakdown> GetMerchantBreakdownAsync(
         ToolPeriod period, string? from = null, string? to = null, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => merchants.GetBreakdownAsync(Spending(period, from, to), cancellationToken), logger);
+        ToolErrors.RunAsync(() => merchantBreakdown.HandleAsync(new MerchantBreakdownQuery(Spending(period, from, to)), cancellationToken), logger);
 
     /// <summary>
     /// <c>get_highest_transactions</c>: the five largest purchases per currency (MCP-10, decision K4-A). The limit, the
@@ -86,7 +95,7 @@ public sealed class SpendingTools(
     [Description("Bir dönemdeki en yüksek tutarlı 5 harcamayı döndürür; yalnız \"en büyük / en pahalı harcamam\" soruları için, toplam harcama için değil. " + PeriodHelp)]
     public Task<HighestTransactions> GetHighestTransactionsAsync(
         ToolPeriod period, string? from = null, string? to = null, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => highest.GetAsync(
+        ToolErrors.RunAsync(() => highest.HandleAsync(
             new HighestTransactionsQuery(CustomerId, ToPeriodKind(period), ToolDate.Read(from, nameof(from)), ToolDate.Read(to, nameof(to))),
             cancellationToken), logger);
 
@@ -96,7 +105,7 @@ public sealed class SpendingTools(
         + "PreviousFullMonth=geçen ay ile ondan önceki ay (\"geçen aya göre\"), MonthToDate=bu ayın bugüne kadarki kısmı ile geçen "
         + "ayın aynı günleri.")]
     public Task<SpendingComparison> CompareSpendingAsync(ToolComparison comparison, CancellationToken cancellationToken) =>
-        ToolErrors.RunAsync(() => comparisons.CompareAsync(
+        ToolErrors.RunAsync(() => comparisons.HandleAsync(
             new SpendingComparisonQuery(CustomerId, Enum.Parse<ComparisonKind>(comparison.ToString())), cancellationToken), logger);
 
     /// <summary>
@@ -108,7 +117,7 @@ public sealed class SpendingTools(
     [Description("Son birkaç ayın harcamasını takvim ayı olarak döndürür, devam eden ay ayrıca işaretlidir; \"aylara göre nasıl değişti\" "
         + "soruları için. months: geriye kaç tam ay, 1-12.")]
     public Task<SpendingTrend> GetMonthlyTrendAsync([Range(1, 12)] int months, CancellationToken cancellationToken) =>
-        ToolErrors.RunAsync(() => comparisons.GetMonthlyTrendAsync(new SpendingTrendQuery(CustomerId, months), cancellationToken), logger);
+        ToolErrors.RunAsync(() => trends.HandleAsync(new SpendingTrendQuery(CustomerId, months), cancellationToken), logger);
 
     // The customer comes from the token only (K2-A); no tool has a customer or account argument.
     private Guid CustomerId => httpContext.HttpContext!.User.GetCustomerId();

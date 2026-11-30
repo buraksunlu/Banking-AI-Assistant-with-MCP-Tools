@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using BankingAI.Application.Analytics;
+using BankingAI.Application.Cqrs;
 using BankingAI.Hosting.Security;
 using ModelContextProtocol.Server;
 
@@ -14,7 +15,8 @@ namespace BankingAI.McpServer.Tools;
 /// </summary>
 [McpServerToolType]
 public sealed class PlanningTools(
-    IHttpContextAccessor httpContext, BudgetCheckService budgets, SavingsSimulationService savings, ILogger<PlanningTools> logger)
+    IHttpContextAccessor httpContext, IQueryHandler<BudgetCheckQuery, BudgetCheck> budgets,
+    IQueryHandler<SavingsSimulationQuery, SavingsSimulation> savings, ILogger<PlanningTools> logger)
 {
     // The category codes are the schema's enum only. Listing their Turkish meanings in the descriptions (the first draft)
     // cost the older tools their periods in the tool-selection eval ("geçen hafta" became Last7Days): the 4b model reads
@@ -31,7 +33,7 @@ public sealed class PlanningTools(
     public Task<BudgetCheck> CheckBudgetAsync(
         decimal amount, ToolCurrency currencyCode, ToolCategory? categoryCode = null,
         [MinLength(1), MaxLength(150)] string? merchant = null, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => budgets.CheckAsync(
+        ToolErrors.RunAsync(() => budgets.HandleAsync(
             new BudgetCheckQuery(CustomerId, amount, currencyCode.ToString(), categoryCode?.ToString(), merchant), cancellationToken), logger);
 
     /// <summary>
@@ -46,7 +48,7 @@ public sealed class PlanningTools(
         [Range(1, SavingsSimulationService.MaximumReductionPercent)] int reductionPercent, ToolCategory? categoryCode = null,
         [MinLength(1), MaxLength(150)] string? merchant = null,
         [Range(1, 12)] int months = SavingsSimulationService.DefaultMonths, CancellationToken cancellationToken = default) =>
-        ToolErrors.RunAsync(() => savings.SimulateAsync(
+        ToolErrors.RunAsync(() => savings.HandleAsync(
             new SavingsSimulationQuery(CustomerId, reductionPercent, categoryCode?.ToString(), merchant, months), cancellationToken), logger);
 
     // The customer comes from the token only (K2-A).

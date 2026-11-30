@@ -45,28 +45,29 @@ public sealed record CreateAccountRequest : IValidatableObject
 
 /// <summary>
 /// The logged-in customer's accounts. The customer always comes from the token; there is no customer
-/// parameter to tamper with.
+/// parameter to tamper with. Reads are queries, opening is a command (ARCH-01, CQRS); each action takes only its own handler.
 /// </summary>
 [ApiController]
 [Route("api/accounts")]
-public sealed class AccountsController(
-    IAccountReadService accounts, ICommandHandler<OpenAccountCommand, AccountWriteResult> openAccount) : ControllerBase
+public sealed class AccountsController : ControllerBase
 {
     /// <summary>
     /// <c>GET /api/accounts</c>: every account of the customer as a plain array, oldest first; <c>[]</c> when
     /// there are none. No paging: a customer has only a handful of accounts.
     /// </summary>
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<AccountDto>>> ListAsync(CancellationToken cancellationToken) =>
-        Ok(await accounts.ListAsync(User.GetCustomerId(), cancellationToken));
+    public async Task<ActionResult<IReadOnlyList<AccountDto>>> ListAsync(
+        [FromServices] IQueryHandler<ListAccountsQuery, IReadOnlyList<AccountDto>> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new ListAccountsQuery(User.GetCustomerId()), cancellationToken));
 
     /// <summary>
     /// <c>GET /api/accounts/{id}</c>: one account of the customer. Another customer's account gets exactly the
     /// 404 of a missing one, so guessing ids reveals nothing. An id that is not a GUID is a 400.
     /// </summary>
     [HttpGet("{id}")]
-    public async Task<ActionResult<AccountDto>> GetAsync(Guid id, CancellationToken cancellationToken) =>
-        Ok(await accounts.GetAsync(User.GetCustomerId(), id, cancellationToken));
+    public async Task<ActionResult<AccountDto>> GetAsync(
+        Guid id, [FromServices] IQueryHandler<GetAccountQuery, AccountDto> handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new GetAccountQuery(User.GetCustomerId(), id), cancellationToken));
 
     /// <summary>
     /// <c>POST /api/accounts</c>: opens a personal, zero-balance account for the customer and answers 201 with
@@ -76,7 +77,8 @@ public sealed class AccountsController(
     [ProducesResponseType<AccountDto>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict, Description = "The Idempotency-Key was already used for a different account (idempotency_conflict).")]
     public async Task<ActionResult<AccountDto>> CreateAsync(CreateAccountRequest request,
-        [FromHeader(Name = ApiProblems.IdempotencyKeyHeader)] string? idempotencyKey, CancellationToken cancellationToken)
+        [FromHeader(Name = ApiProblems.IdempotencyKeyHeader)] string? idempotencyKey,
+        [FromServices] ICommandHandler<OpenAccountCommand, AccountWriteResult> openAccount, CancellationToken cancellationToken)
     {
         // The key is optional here (decision 2-A): a duplicate empty account is harmless, a duplicate payment is not.
         var result = await openAccount.HandleAsync(

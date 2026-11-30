@@ -1,10 +1,12 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace BankingAI.Application.Analytics;
 
 /// <summary>Input of <see cref="SpendingAdviceService"/> (INC-02): one complete month, as in <see cref="IncomeShareQuery"/>.</summary>
-public sealed record SpendingAdviceQuery(Guid CustomerId, PeriodKind Period, DateOnly? From = null, DateOnly? To = null);
+public sealed record SpendingAdviceQuery(Guid CustomerId, PeriodKind Period, DateOnly? From = null, DateOnly? To = null)
+    : IQuery<SpendingAdvice>;
 
 /// <summary>
 /// Result of <see cref="SpendingAdviceService"/>: the month, the income window of INC-01, the usual months before the month
@@ -21,6 +23,7 @@ public sealed record SpendingAdvice(
 /// <see cref="SpendingAdviceRules"/>. Not investment advice; computed on request and never stored (K9-A).
 /// </summary>
 public sealed class SpendingAdviceService(BankingDbContext db, PeriodResolver periodResolver, IncomeShareService incomeShares)
+    : IQueryHandler<SpendingAdviceQuery, SpendingAdvice>
 {
     /// <summary>The assumption written into every result.</summary>
     public const string Method = "RuleBasedAdvice";
@@ -76,4 +79,9 @@ public sealed class SpendingAdviceService(BankingDbContext db, PeriodResolver pe
         return new SpendingAdvice(month, share.IncomeFrom, share.IncomeTo, usualFrom, usualTo, savingsFrom, month.EndDate,
             SpendingAdviceRules.Thresholds, Method, currencies);
     }
+
+    /// <inheritdoc />
+    Task<SpendingAdvice> IQueryHandler<SpendingAdviceQuery, SpendingAdvice>.HandleAsync(
+        SpendingAdviceQuery query, CancellationToken cancellationToken) =>
+        GetAsync(query, cancellationToken);
 }

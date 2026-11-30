@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,7 +8,7 @@ namespace BankingAI.Application.Analytics;
 /// Input of <see cref="RecurringPaymentService"/>. <c>CustomerId</c> comes from the trusted caller
 /// context, never from a model argument; without <c>AccountId</c> all personal accounts are used.
 /// </summary>
-public sealed record RecurringPaymentQuery(Guid CustomerId, Guid? AccountId = null);
+public sealed record RecurringPaymentQuery(Guid CustomerId, Guid? AccountId = null) : IQuery<RecurringPayments>;
 
 /// <summary>
 /// One recurring payment. The category comes from the group's latest payment;
@@ -36,6 +37,7 @@ public sealed record RecurringPayments(
 /// <c>Kind = Purchase</c> only.
 /// </summary>
 public sealed class RecurringPaymentService(BankingDbContext db, PeriodResolver periodResolver)
+    : IQueryHandler<RecurringPaymentQuery, RecurringPayments>
 {
     private readonly PurchaseScope _scope = new(db, periodResolver);
 
@@ -98,4 +100,9 @@ public sealed class RecurringPaymentService(BankingDbContext db, PeriodResolver 
 
         return new RecurringPayments(scoped.Period, payments, totals);
     }
+
+    /// <inheritdoc />
+    Task<RecurringPayments> IQueryHandler<RecurringPaymentQuery, RecurringPayments>.HandleAsync(
+        RecurringPaymentQuery query, CancellationToken cancellationToken) =>
+        GetAsync(query, cancellationToken);
 }

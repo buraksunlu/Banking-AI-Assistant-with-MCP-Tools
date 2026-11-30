@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Application.Investment;
 using BankingAI.Data;
 using BankingAI.Data.Enums;
@@ -7,7 +8,8 @@ namespace BankingAI.Application.Analytics;
 
 /// <summary>The input of a spending breakdown: the period and the same optional filters as a chat answer's link.</summary>
 public sealed record SpendingBreakdownQuery(
-    Guid CustomerId, PeriodKind Period, DateOnly? From = null, DateOnly? To = null, string? CategoryCode = null, string? Merchant = null);
+    Guid CustomerId, PeriodKind Period, DateOnly? From = null, DateOnly? To = null, string? CategoryCode = null, string? Merchant = null)
+    : IQuery<SpendingBreakdown>;
 
 /// <summary>A purchase of the routine group with its reason; <c>Installment</c> is "03/12" for a numbered installment.</summary>
 public sealed record RoutineItem(TransactionItem Transaction, RoutineReason Reason, string? Installment);
@@ -87,6 +89,7 @@ public static class SpendingBreakdownRules
 /// The backend decides everything; the phone only shows it.
 /// </summary>
 public sealed class SpendingBreakdownService(BankingDbContext db, PeriodResolver periodResolver, MarketPriceReader prices)
+    : IQueryHandler<SpendingBreakdownQuery, SpendingBreakdown>, IQueryHandler<TransactionInsightQuery, TransactionInsight>
 {
     private const string Lira = "TRY";
     // A month has about a hundred purchases at most; the breakdown is one list, so a generous cap only guards against a mistake.
@@ -274,4 +277,17 @@ public sealed class SpendingBreakdownService(BankingDbContext db, PeriodResolver
         var local = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
         return new DateTimeOffset(local, zone.GetUtcOffset(local)).ToUniversalTime();
     }
+
+    /// <inheritdoc />
+    Task<SpendingBreakdown> IQueryHandler<SpendingBreakdownQuery, SpendingBreakdown>.HandleAsync(
+        SpendingBreakdownQuery query, CancellationToken cancellationToken) =>
+        GetAsync(query, cancellationToken);
+
+    /// <inheritdoc />
+    Task<TransactionInsight> IQueryHandler<TransactionInsightQuery, TransactionInsight>.HandleAsync(
+        TransactionInsightQuery query, CancellationToken cancellationToken) =>
+        InsightAsync(query.CustomerId, query.TransactionId, cancellationToken);
 }
+
+/// <summary>One transaction of the customer with its routine reason and investment comparison (ARCH-01).</summary>
+public sealed record TransactionInsightQuery(Guid CustomerId, Guid TransactionId) : IQuery<TransactionInsight>;

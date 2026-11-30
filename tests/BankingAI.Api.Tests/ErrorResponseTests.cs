@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using BankingAI.Application.Accounts;
+using BankingAI.Application.Cqrs;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -208,7 +209,7 @@ public sealed class ErrorResponseTests
     public async Task An_unexpected_error_is_a_500_without_any_detail()
     {
         await using var api = TestApi.Create().WithWebHostBuilder(host => host.ConfigureTestServices(services =>
-            services.AddScoped<IAccountReadService, BrokenAccountReadService>()));
+            services.AddScoped<IQueryHandler<ListAccountsQuery, IReadOnlyList<AccountDto>>, BrokenAccountList>()));
 
         var response = await SendAsync(HttpMethod.Get, "/api/accounts", AdaToken(), host: api);
 
@@ -218,13 +219,11 @@ public sealed class ErrorResponseTests
         Assert.DoesNotContain("secret", response.Body);
     }
 
-    // Fails the way an infrastructure bug would, with text that must never reach the client.
-    private sealed class BrokenAccountReadService : IAccountReadService
+    // Fails the way an infrastructure bug would, with text that must never reach the client. It replaces the query handler
+    // GET /api/accounts runs (ARCH-01 PR2), so the failure comes from where the real one would.
+    private sealed class BrokenAccountList : IQueryHandler<ListAccountsQuery, IReadOnlyList<AccountDto>>
     {
-        public Task<IReadOnlyList<AccountDto>> ListAsync(Guid customerId, CancellationToken cancellationToken = default) =>
-            throw new InvalidOperationException("secret: Host=db;Password=hunter2");
-
-        public Task<AccountDto> GetAsync(Guid customerId, Guid accountId, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<AccountDto>> HandleAsync(ListAccountsQuery query, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("secret: Host=db;Password=hunter2");
     }
 }

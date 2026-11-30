@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using BankingAI.Data.Validation;
 
@@ -10,7 +11,7 @@ namespace BankingAI.Application.Analytics;
 /// </summary>
 public sealed record BudgetCheckQuery(
     Guid CustomerId, decimal Amount, string? CurrencyCode, string? CategoryCode = null, string? Merchant = null,
-    Guid? AccountId = null);
+    Guid? AccountId = null) : IQuery<BudgetCheck>;
 
 /// <summary>
 /// The budget arithmetic for the running month. <c>DailyAverage</c> = spent / elapsed days (today included);
@@ -37,6 +38,7 @@ public sealed record BudgetCheck(
 /// </summary>
 public sealed class BudgetCheckService(
     BankingDbContext db, SpendingSummaryService summaries, CategoryBreakdownService categories, MerchantSpendingService merchants)
+    : IQueryHandler<BudgetCheckQuery, BudgetCheck>
 {
     /// <summary>The projection written into every result: the month so far, extended linearly to its last day.</summary>
     public const string ProjectionMethod = "LinearDailyAverage";
@@ -108,4 +110,9 @@ public sealed class BudgetCheckService(
         if (query.Merchant is not null)
             InputRules.Text(query.Merchant, MerchantMatcher.MaximumLength, nameof(query.Merchant));
     }
+
+    /// <inheritdoc />
+    Task<BudgetCheck> IQueryHandler<BudgetCheckQuery, BudgetCheck>.HandleAsync(
+        BudgetCheckQuery query, CancellationToken cancellationToken) =>
+        CheckAsync(query, cancellationToken);
 }

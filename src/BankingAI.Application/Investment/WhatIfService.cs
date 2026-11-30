@@ -1,4 +1,5 @@
 using BankingAI.Application.Analytics;
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using BankingAI.Data.Validation;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,8 @@ namespace BankingAI.Application.Investment;
 /// trusted caller context (token), never from a model argument.
 /// </summary>
 public sealed record OneOffWhatIfQuery(
-    Guid CustomerId, PeriodKind Period, DateOnly? From = null, DateOnly? To = null, string? CategoryCode = null);
+    Guid CustomerId, PeriodKind Period, DateOnly? From = null, DateOnly? To = null, string? CategoryCode = null)
+    : IQuery<OneOffWhatIf>;
 
 /// <summary>
 /// "Had I not spent it" (OC-03): the period's lira spending bought on the period's first day and valued today. No asset rows
@@ -45,7 +47,8 @@ public enum AdviceAmountStatus
 /// and the number of months to save, always given (INV-03 K3-A).
 /// </summary>
 public sealed record MonthlyWhatIfQuery(
-    Guid CustomerId, decimal? Amount = null, string? CurrencyCode = null, bool FromAdvice = false, int? Months = null);
+    Guid CustomerId, decimal? Amount = null, string? CurrencyCode = null, bool FromAdvice = false, int? Months = null)
+    : IQuery<MonthlyWhatIf>;
 
 /// <summary>
 /// "Had I saved it every month" (OC-04): the amount bought on the first day of each of the last <c>Months</c> complete months and valued
@@ -65,6 +68,7 @@ public sealed record MonthlyWhatIf(
 public sealed class WhatIfService(
     BankingDbContext db, PeriodResolver periodResolver, CategoryBreakdownService categories, SpendingAdviceService advice,
     MarketPriceReader prices)
+    : IQueryHandler<OneOffWhatIfQuery, OneOffWhatIf>, IQueryHandler<MonthlyWhatIfQuery, MonthlyWhatIf>
 {
     /// <summary>The assumption of <see cref="MonthlyAsync"/>.</summary>
     public const string MonthlyMethod = "MonthlyBuyOnFirstDay";
@@ -181,4 +185,14 @@ public sealed class WhatIfService(
         return new OneOffWhatIf(breakdown.Period, category?.Code, category?.DisplayName, Currency, spent, buyDay, valueDay,
             OneOffMethod, WhatIfMath.Disclaimer, assets);
     }
+
+    /// <inheritdoc />
+    Task<OneOffWhatIf> IQueryHandler<OneOffWhatIfQuery, OneOffWhatIf>.HandleAsync(
+        OneOffWhatIfQuery query, CancellationToken cancellationToken) =>
+        OneOffAsync(query, cancellationToken);
+
+    /// <inheritdoc />
+    Task<MonthlyWhatIf> IQueryHandler<MonthlyWhatIfQuery, MonthlyWhatIf>.HandleAsync(
+        MonthlyWhatIfQuery query, CancellationToken cancellationToken) =>
+        MonthlyAsync(query, cancellationToken);
 }

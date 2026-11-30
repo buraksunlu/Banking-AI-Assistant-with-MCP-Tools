@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using BankingAI.Data.Entities;
 using BankingAI.Data.Validation;
@@ -12,7 +13,7 @@ namespace BankingAI.Application.Analytics;
 public sealed record HighestTransactionsQuery(
     Guid CustomerId, PeriodKind Period, DateOnly? From = null, DateOnly? To = null, Guid? AccountId = null,
     int Limit = 5, bool IncludeAllTransactions = false,
-    decimal? MinAmount = null, decimal? MaxAmount = null, string? CurrencyCode = null);
+    decimal? MinAmount = null, decimal? MaxAmount = null, string? CurrencyCode = null) : IQuery<HighestTransactions>;
 
 // Amounts in different currencies are never compared: each currency has its own ranked list.
 public sealed record CurrencyHighestTransactions(string CurrencyCode, IReadOnlyList<TransactionItem> Items);
@@ -21,6 +22,7 @@ public sealed record CurrencyHighestTransactions(string CurrencyCode, IReadOnlyL
 public sealed record HighestTransactions(ResolvedPeriod Period, IReadOnlyList<CurrencyHighestTransactions> Currencies);
 
 public sealed class HighestTransactionsService(BankingDbContext db, PeriodResolver periodResolver)
+    : IQueryHandler<HighestTransactionsQuery, HighestTransactions>
 {
     public const int DefaultLimit = 5;
     public const int MaximumLimit = 100;
@@ -68,4 +70,9 @@ public sealed class HighestTransactionsService(BankingDbContext db, PeriodResolv
 
         return new HighestTransactions(period, currencies);
     }
+
+    /// <inheritdoc />
+    Task<HighestTransactions> IQueryHandler<HighestTransactionsQuery, HighestTransactions>.HandleAsync(
+        HighestTransactionsQuery query, CancellationToken cancellationToken) =>
+        GetAsync(query, cancellationToken);
 }

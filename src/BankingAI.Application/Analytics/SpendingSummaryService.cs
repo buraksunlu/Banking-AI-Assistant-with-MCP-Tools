@@ -1,3 +1,4 @@
+using BankingAI.Application.Cqrs;
 using BankingAI.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,6 +12,7 @@ public sealed record CurrencySpending(
 public sealed record SpendingSummary(ResolvedPeriod Period, IReadOnlyList<CurrencySpending> Currencies);
 
 public sealed class SpendingSummaryService(BankingDbContext db, PeriodResolver periodResolver)
+    : IQueryHandler<SpendingSummaryQuery, SpendingSummary>
 {
     private readonly PurchaseScope _scope = new(db, periodResolver);
 
@@ -34,4 +36,12 @@ public sealed class SpendingSummaryService(BankingDbContext db, PeriodResolver p
 
         return new SpendingSummary(period, currencies);
     }
+
+    /// <inheritdoc />
+    Task<SpendingSummary> IQueryHandler<SpendingSummaryQuery, SpendingSummary>.HandleAsync(
+        SpendingSummaryQuery query, CancellationToken cancellationToken) =>
+        GetAsync(query.Scope, cancellationToken);
 }
+
+/// <summary>Total spending per currency over <see cref="SpendingQuery"/>'s period and accounts (ARCH-01).</summary>
+public sealed record SpendingSummaryQuery(SpendingQuery Scope) : IQuery<SpendingSummary>;
