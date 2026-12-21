@@ -329,6 +329,7 @@ scripts/run-live.sh          # 1. terminal: API, MCP, AI servisi (canlı veritab
 # Xcode: uygulamayı Debug derlemeyle simülatörde çalıştır, giriş yap
 scripts/present.sh           # 2. terminal: sahne (gerekirse derler); ⌘Q kapatır
 scripts/present.sh --safari  # eski düzen: solda simülatör, sağda Safari
+scripts/present.sh --en      # İngilizce slaytlar (sorular simülatöre yine Türkçe gider)
 python3 -m unittest discover -s presentation   # yardımcının testleri
 swift test --package-path presentation/host    # sahnenin yerleşim hesabı
 ```
