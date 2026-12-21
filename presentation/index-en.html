@@ -1,0 +1,2010 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compass Presentation</title>
+<style>
+  :root {
+    --stage: #14100C; --stage-2: #1D1712; --panel: rgba(255, 248, 235, .055); --panel-2: rgba(255, 248, 235, .09);
+    --line: rgba(255, 238, 210, .13); --ink: #F7EFE2; --muted: #B9AC98; --faint: #7D7263;
+    --amber: #F5A700; --amber-2: #FFC94D; --copper: #D9822B; --ok: #6BCB8B; --bad: #FF7A6B; --blue: #7FB2E8; --violet: #B79BE6;
+    --radius: 18px;
+    /* The phone column and the hole inside it; the presenter app sets them to where the simulator really is (DEMO-05). */
+    --column: 468px; --hx: 24px; --hy: 24px; --hw: 420px; --hh: calc(100vh - 136px);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--stage); color: var(--ink); overflow: hidden;
+    font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+    display: flex; flex-direction: column; -webkit-font-smoothing: antialiased;
+  }
+
+  /* The moving light behind every slide. */
+  .aurora { position: fixed; inset: -20%; z-index: 0; pointer-events: none; opacity: .6; }
+  .aurora i { position: absolute; border-radius: 50%; will-change: transform; }
+  .aurora i:nth-child(1) { width: 46vw; height: 46vw; left: 50%; top: 5%; background: radial-gradient(circle, #9A5100 0%, transparent 70%); animation: drift1 26s ease-in-out infinite alternate; }
+  .aurora i:nth-child(2) { width: 38vw; height: 38vw; left: 5%; top: 45%; background: radial-gradient(circle, #5B3A12 0%, transparent 70%); animation: drift2 32s ease-in-out infinite alternate; }
+  .aurora i:nth-child(3) { width: 30vw; height: 30vw; left: 60%; top: 60%; background: radial-gradient(circle, #3A2A55 0%, transparent 70%); animation: drift1 38s ease-in-out infinite alternate-reverse; }
+  @keyframes drift1 { to { transform: translate(-18vw, 12vh) scale(1.2); } }
+  @keyframes drift2 { to { transform: translate(20vw, -14vh) scale(.85); } }
+  .grain { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .05;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence baseFrequency='.9' numOctaves='2'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"); }
+
+  header, main, footer { position: relative; z-index: 1; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 26px 0; font-size: 13px; color: var(--muted); }
+  header .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); letter-spacing: .02em; }
+  header .brand svg { width: 20px; height: 20px; }
+  header .chapter { flex: 1; text-align: right; text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 700; color: var(--amber); }
+  .tally { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+  .tally .ring { width: 22px; height: 22px; }
+  .tally .ring circle { fill: none; stroke-width: 3; }
+  .tally .ring .bg { stroke: var(--line); }
+  .tally .ring .fg { stroke: var(--amber); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .6s ease; }
+  .dots { display: flex; gap: 4px; padding: 10px 26px 0; }
+  .dots i { flex: 1; height: 3px; border-radius: 2px; background: var(--line); transition: background .3s; }
+  .dots i.done { background: rgba(245, 167, 0, .45); }
+  .dots i.now { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+
+  main { flex: 1; overflow: hidden; }
+  section.slide {
+    position: absolute; inset: 0; padding: 22px 26px 18px; overflow-y: auto; scrollbar-width: none;
+    opacity: 0; visibility: hidden; transform: translateY(18px) scale(.985);
+    transition: opacity .5s ease, transform .6s cubic-bezier(.2, .8, .2, 1), visibility 0s .5s;
+  }
+  section.slide::-webkit-scrollbar { display: none; }
+  section.slide.active { opacity: 1; visibility: visible; transform: none; transition: opacity .5s ease, transform .6s cubic-bezier(.2, .8, .2, 1); }
+  section.slide.past { transform: translateY(-18px) scale(.985); }
+  .slide.active .r { animation: rise .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 120ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+  h1 { font-size: 44px; line-height: 1.05; margin: 0 0 14px; letter-spacing: -.03em; font-weight: 800; }
+  h2 { font-size: 30px; line-height: 1.12; margin: 0 0 8px; letter-spacing: -.02em; font-weight: 750; }
+  h3 { margin: 0 0 6px; font-size: 16px; }
+  .shine { background: linear-gradient(100deg, var(--ink) 20%, var(--amber-2) 45%, var(--ink) 70%); background-size: 250% 100%;
+           -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 6s linear infinite; }
+  @keyframes shine { from { background-position: 120% 0; } to { background-position: -130% 0; } }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; text-transform: uppercase; font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--amber); margin-bottom: 8px; }
+  .eyebrow::before { content: ""; width: 18px; height: 2px; background: var(--amber); border-radius: 1px; }
+  .lead { font-size: 18px; color: var(--muted); margin: 0 0 18px; max-width: 46em; }
+  p { margin: 0 0 10px; }
+  b.am { color: var(--amber-2); font-weight: 700; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 15px 17px; }
+  .card p, .card li { color: var(--muted); font-size: 15px; }
+  .grid { display: grid; gap: 12px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 760px) { .g2, .g3 { grid-template-columns: 1fr; } h1 { font-size: 34px; } h2 { font-size: 25px; } }
+  ul.clean { list-style: none; padding: 0; margin: 0; }
+  ul.clean li { padding: 5px 0 5px 24px; position: relative; }
+  ul.clean li::before { content: ""; position: absolute; left: 3px; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+  ul.no li::before { background: var(--bad); border-radius: 2px; }
+  ul.yes li::before { background: var(--ok); }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(245, 167, 0, .14); color: var(--amber-2); }
+  .pill.code { background: rgba(127, 178, 232, .14); color: var(--blue); }
+  .pill.model { background: rgba(183, 155, 230, .16); color: var(--violet); }
+  .pill.data { background: rgba(107, 203, 139, .14); color: var(--ok); }
+  .split { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+  /* The remote: every button sends its question to the assistant in the simulator. */
+  .asks { display: grid; gap: 8px; margin: 12px 0; }
+  .asks.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 760px) { .asks.two { grid-template-columns: 1fr; } }
+  button.ask {
+    font: inherit; color: var(--ink); text-align: left; cursor: pointer; position: relative; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px 14px 11px 48px; min-height: 52px;
+    transition: transform .15s, border-color .2s, background .2s;
+  }
+  button.ask::before {
+    content: ""; position: absolute; left: 13px; top: 50%; width: 24px; height: 24px; margin-top: -12px; border-radius: 50%;
+    background: var(--amber) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M9 7l8 5-8 5z' fill='%2314100C'/></svg>") center/14px no-repeat;
+    box-shadow: 0 0 0 0 rgba(245, 167, 0, .5);
+  }
+  button.ask:hover { border-color: rgba(245, 167, 0, .6); background: var(--panel-2); transform: translateY(-1px); }
+  button.ask:hover::before { animation: ping 1.2s ease-out infinite; }
+  @keyframes ping { to { box-shadow: 0 0 0 10px rgba(245, 167, 0, 0); } }
+  button.ask b { display: block; font-weight: 600; }
+  button.ask small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+  button.ask .tool { position: absolute; right: 10px; top: 9px; font: 10px ui-monospace, Menlo, monospace; color: var(--faint); }
+  button.ask.sent { border-color: rgba(107, 203, 139, .6); }
+  button.ask.sent::before { background-color: var(--ok); background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M6 12.5l4 4 8-9' stroke='%2314100C' stroke-width='3' fill='none' stroke-linecap='round'/></svg>"); }
+  button.ask.failed { border-color: rgba(255, 122, 107, .7); }
+  button.ask:focus-visible, button.tab:focus-visible, .chip:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  button.ask .wave { position: absolute; border-radius: 50%; background: rgba(245, 167, 0, .35); transform: scale(0); animation: wave .7s ease-out forwards; pointer-events: none; }
+  @keyframes wave { to { transform: scale(4); opacity: 0; } }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  button.tab {
+    font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+    background: transparent; border: 1px dashed rgba(245, 167, 0, .5); border-radius: 999px; padding: 8px 14px; min-height: 40px;
+  }
+  button.tab::before { content: ""; width: 10px; height: 16px; border: 2px solid var(--amber); border-radius: 3px; }
+  button.tab:hover { background: rgba(245, 167, 0, .1); }
+  button.tab.sent { border-style: solid; border-color: var(--ok); }
+  /* Plays a demo on the slide; sends nothing to the simulator, so no phone mark. */
+  button.tab.replay { border-style: solid; }
+  button.tab.replay::before { content: "↻"; width: auto; height: auto; border: 0; color: var(--amber); font-weight: 800; }
+
+  /* Cover */
+  .cover { min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
+  .compass { width: 120px; height: 120px; margin-bottom: 26px; filter: drop-shadow(0 0 30px rgba(245, 167, 0, .45)); }
+  .compass .needle { transform-origin: 60px 60px; animation: seek 4.5s cubic-bezier(.3, 1.6, .5, 1) infinite; }
+  @keyframes seek { 0% { transform: rotate(-70deg); } 30% { transform: rotate(28deg); } 45% { transform: rotate(-12deg); } 60%, 100% { transform: rotate(0deg); } }
+  .compass .halo { transform-origin: 60px 60px; animation: spin 30s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .typed::after { content: "▍"; color: var(--amber); animation: blink 1s steps(1) infinite; margin-left: 2px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .facts-row { display: flex; flex-wrap: wrap; gap: 18px; margin: 18px 0 8px; }
+  .facts-row div { font-size: 13px; color: var(--muted); }
+  .facts-row b { display: block; font-size: 26px; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+
+  /* Pipeline (slide 2) and the strip in the footer share the same five stops. */
+  .pipe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; position: relative; margin: 20px 0 10px; }
+  .pipe .stop { text-align: center; position: relative; z-index: 1; }
+  .pipe .node {
+    width: 62px; height: 62px; margin: 0 auto 8px; border-radius: 18px; display: grid; place-items: center; font-size: 26px;
+    background: var(--panel-2); border: 1px solid var(--line); transition: all .35s;
+  }
+  .pipe .stop.on .node { border-color: var(--amber); background: rgba(245, 167, 0, .18); box-shadow: 0 0 26px rgba(245, 167, 0, .45); transform: translateY(-3px); }
+  .pipe .stop b { display: block; font-size: 13px; }
+  .pipe .stop span { font-size: 12px; color: var(--muted); }
+  .pipe .rail { position: absolute; left: 10%; right: 10%; top: 31px; height: 2px; background: var(--line); }
+  .pipe .rail i { position: absolute; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--amber-2); box-shadow: 0 0 14px var(--amber); left: 0; opacity: 0; }
+  .pipe-log { font: 13px/1.6 ui-monospace, Menlo, monospace; color: var(--muted); min-height: 9.6em; }
+  .pipe-log div { animation: rise .4s both; }
+  .pipe-log b { color: var(--amber-2); font-weight: 600; }
+
+  /* Architecture */
+  svg.arch { width: 100%; height: auto; display: block; }
+  svg.arch .box { fill: rgba(255, 248, 235, .05); stroke: rgba(255, 238, 210, .25); }
+  svg.arch .box.hot { stroke: var(--amber); }
+  svg.arch text { fill: var(--ink); font-family: inherit; }
+  svg.arch text.sub { fill: var(--muted); font-size: 12px; }
+  svg.arch .flow { fill: none; stroke-width: 2; stroke-dasharray: 6 8; animation: flow 1.2s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -28; } }
+  .slide.active svg.arch .boxg { animation: rise .6s both; animation-delay: calc(var(--i) * 120ms + 200ms); }
+
+  /* Design patterns (DEMO-06): name, Turkish name, where it lives, why. */
+  .pats { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+  .pat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px 13px 12px 15px; position: relative; }
+  .pat::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--pat, var(--amber)); }
+  .pat b { display: block; font-size: 15px; padding-right: 44px; }
+  .pat .tr { display: block; font-size: 12px; font-weight: 600; color: var(--amber-2); margin-top: 1px; }
+  .pat code { display: block; font: 10.5px/1.4 ui-monospace, Menlo, monospace; color: var(--faint); margin-top: 6px; overflow-wrap: anywhere; }
+  .pat p { font-size: 13px; line-height: 1.45; color: var(--muted); margin: 6px 0 0; }
+  .pat .tag { position: absolute; right: 10px; top: 10px; font: 700 10px ui-monospace, Menlo, monospace; color: var(--pat); }
+  .patterns.backend .pat { --pat: var(--blue); }
+  .pat.ai { --pat: var(--violet); }
+  .pat.ios { --pat: var(--amber); }
+  .pat.test { --pat: var(--ok); }
+  .unused { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .unused .pill { background: rgba(255, 122, 107, .12); color: var(--bad); font-weight: 600; }
+
+  /* Feature map */
+  .views { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; margin-bottom: 10px; }
+  .views button { font: inherit; font-size: 13px; color: var(--muted); background: transparent; border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; min-height: 32px; }
+  .views button.on { color: var(--stage); background: var(--amber-2); font-weight: 700; }
+  .views button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  .chip .step { position: absolute; right: 10px; top: 8px; font: 10px ui-monospace, Menlo, monospace; color: var(--amber); }
+  .chip .then { display: block; font-size: 11px; color: var(--amber-2); margin-top: 3px; }
+  .chip.sent .step { display: none; }
+  .families { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .families button { font: inherit; font-size: 13px; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  .families button.on { color: var(--stage); background: var(--amber); border-color: var(--amber); font-weight: 700; }
+  .map { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+  .chip {
+    font: inherit; text-align: left; color: var(--ink); cursor: pointer; border-radius: 14px; padding: 10px 12px; min-height: 76px;
+    background: var(--panel); border: 1px solid var(--line); transition: transform .25s, opacity .25s, border-color .2s; position: relative;
+  }
+  .chip:hover { border-color: var(--amber); transform: translateY(-2px); }
+  .chip.dim { opacity: .18; transform: scale(.97); }
+  .chip b { display: block; font-size: 14px; }
+  .chip span { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .chip code { font: 10px ui-monospace, Menlo, monospace; color: var(--faint); }
+  .chip.sent::after { content: "✓"; position: absolute; right: 10px; top: 8px; color: var(--ok); font-weight: 800; }
+  .chip i { position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; }
+
+  /* Typo correction */
+  .typo { font-size: 26px; font-weight: 650; letter-spacing: -.01em; margin: 10px 0; }
+  .typo .w { display: inline-block; position: relative; transition: color .3s; }
+  .typo .w.fix { color: var(--bad); }
+  .typo .w.fixed { color: var(--ok); }
+  .typo .w.fixed::after { content: attr(data-was); position: absolute; left: 0; top: -14px; font-size: 11px; color: var(--faint); text-decoration: line-through; }
+
+  /* Number check */
+  .check { font-size: 21px; line-height: 1.6; margin: 8px 0 12px; }
+  .check .n { padding: 0 4px; border-radius: 6px; transition: background .3s, color .3s; }
+  .check .n.ok { background: rgba(107, 203, 139, .2); color: var(--ok); }
+  .check .n.no { background: rgba(255, 122, 107, .2); color: var(--bad); text-decoration: line-through; }
+  .verdict { font-weight: 700; opacity: 0; transition: opacity .4s; }
+  .verdict.show { opacity: 1; }
+
+  /* Metrics */
+  .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .metric { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .metric .num { font-size: 36px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .metric .lbl { font-size: 13px; color: var(--muted); }
+  .bars { display: flex; flex-direction: column; gap: 8px; }
+  .bar { display: grid; grid-template-columns: 112px 1fr 56px; align-items: center; gap: 10px; font-size: 14px; }
+  .bar .track { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; }
+  .bar .track i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--copper), var(--amber-2)); border-radius: 6px; transition: width 1.1s cubic-bezier(.2, .8, .2, 1); }
+  .bar .n { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .shield { display: grid; gap: 8px; }
+  .layer { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+  .layer .ix { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(245, 167, 0, .14); color: var(--amber-2); font-weight: 800; }
+  .layer b { display: block; font-size: 14px; }
+  .layer span { font-size: 13px; color: var(--muted); }
+
+  .chapter-slide { min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
+  .chapter-slide .num { font-size: 120px; font-weight: 900; line-height: 1; letter-spacing: -.06em; color: transparent; -webkit-text-stroke: 1.5px rgba(245, 167, 0, .55); margin-bottom: 4px; }
+
+  footer { display: flex; align-items: center; gap: 10px; padding: 8px 26px 14px; }
+  footer button.nav { font: inherit; color: var(--ink); cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 44px; min-height: 40px; }
+  footer .count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 52px; }
+  .strip { flex: 1; display: flex; align-items: center; gap: 0; height: 40px; padding: 0 6px; }
+  .strip .s { font-size: 10px; color: var(--faint); text-transform: uppercase; letter-spacing: .08em; padding: 3px 6px; border-radius: 6px; transition: all .25s; white-space: nowrap; }
+  .strip .s.on { color: var(--stage); background: var(--amber); box-shadow: 0 0 14px var(--amber); }
+  .strip .w { flex: 1; height: 2px; background: var(--line); position: relative; overflow: hidden; min-width: 8px; }
+  .strip .w.on::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--amber-2), transparent); animation: run .35s linear; }
+  @keyframes run { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  /* The phone's events (DEMO-05 PR4): AI keeps glowing while the answer is on its way, and turns red when none comes. */
+  .strip .s.think { color: var(--stage); background: var(--amber); animation: think 1s ease-in-out infinite; }
+  @keyframes think { 50% { opacity: .6; box-shadow: 0 0 18px var(--amber); } }
+  .strip .s.bad { color: var(--stage); background: var(--bad); }
+  #events { position: fixed; z-index: 4; right: 26px; bottom: 64px; max-width: 440px; display: none; pointer-events: none;
+    font: 12px/1.55 ui-monospace, Menlo, monospace; color: var(--muted); background: var(--stage-2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 6px 10px; }
+  #events.has { display: block; }
+  #events b { color: var(--ink); font-weight: 600; }
+  body.hide-events #events { display: none; }
+  #status { font-size: 13px; color: var(--muted); min-width: 120px; text-align: right; }
+  #status.bad { color: var(--bad); }
+  #status.good { color: var(--ok); }
+
+  aside.notes { display: none; position: fixed; z-index: 5; left: 16px; right: 16px; bottom: 66px; background: #F7EFE2; color: #14100C; border-radius: 14px; padding: 12px 16px; font-size: 15px; box-shadow: 0 16px 40px rgba(0, 0, 0, .5); }
+  body.show-notes aside.notes.current { display: block; }
+  .overview { position: fixed; inset: 0; z-index: 6; background: rgba(20, 16, 12, .94); backdrop-filter: blur(12px); display: none; padding: 26px; overflow-y: auto; }
+  body.show-overview .overview { display: block; }
+  .overview .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .overview button { font: inherit; text-align: left; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; cursor: pointer; min-height: 70px; }
+  .overview button:hover, .overview button.now { border-color: var(--amber); }
+  .overview button small { display: block; color: var(--amber); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
+  kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; color: var(--muted); }
+  .hint { font-size: 13px; color: var(--faint); }
+
+  /* The stage (DEMO-05): inside the presenter app the phone column is part of the page and the simulator sits in its hole. */
+  #phone { display: none; }
+  body.hosted { padding-left: var(--column); }
+  body.hosted #phone {
+    display: block; position: fixed; z-index: 2; left: 0; top: 0; bottom: 0; width: var(--column);
+    border-right: 1px solid var(--line); background: linear-gradient(180deg, rgba(0, 0, 0, .28), rgba(0, 0, 0, .08));
+  }
+  #phone .hole { position: absolute; left: var(--hx); top: var(--hy); width: var(--hw); height: var(--hh); border-radius: 34px;
+                 box-shadow: 0 0 0 1px rgba(245, 167, 0, .35), 0 0 70px rgba(245, 167, 0, .22); }
+  #phone .hole span { display: none; }
+  body.no-phone #phone .hole { box-shadow: none; border: 2px dashed rgba(245, 167, 0, .55); display: grid; place-items: center; text-align: center; padding: 24px; color: var(--muted); }
+  body.no-phone #phone .hole span { display: block; }
+  #phone .dock { position: absolute; left: 12px; right: 12px; top: calc(var(--hy) + var(--hh) + 10px); display: grid; gap: 6px; }
+  #phone .dock .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #phone .dock button { font: inherit; font-size: 12px; color: var(--ink); cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 34px; padding: 0 4px; }
+  #phone .dock button.on { border-color: var(--amber); color: var(--amber-2); }
+  #phone .dock button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  #phone .dock .state { font-size: 12px; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.hosted aside.notes { left: calc(var(--column) + 16px); }
+  body.hosted .overview { left: var(--column); }
+  /* The setup panel (DEMO-05 PR2): H opens it; the lights under the phone stay on screen. */
+  .setup {
+    display: none; position: fixed; z-index: 7; right: 20px; top: 52px; width: min(460px, calc(100vw - 40px));
+    background: rgba(29, 23, 18, .97); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  }
+  body.show-setup .setup { display: block; }
+  .setup .all { display: flex; gap: 8px; margin: 4px 0 10px; }
+  .setup button { font: inherit; font-size: 13px; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; min-height: 34px; padding: 0 12px; cursor: pointer; }
+  .setup button.primary { background: var(--amber); color: var(--stage); border-color: var(--amber); font-weight: 700; }
+  .setup button:disabled { opacity: .4; cursor: default; }
+  .setup button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  .setup .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+  .setup .row b { font-size: 14px; }
+  .setup .row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .setup .row .acts { display: flex; gap: 6px; }
+  .setup .last { font-size: 12px; color: var(--muted); margin: 8px 0 0; min-height: 1.4em; }
+  .setup .last.bad { color: var(--bad); }
+  .light { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); margin-right: 6px; vertical-align: 1px; }
+  .light.on { background: var(--ok); box-shadow: 0 0 8px rgba(107, 203, 139, .8); }
+  .light.off { background: var(--bad); }
+  .light.half { background: var(--amber); }
+  .light.busy { background: var(--amber); animation: blink 1s steps(1) infinite; }
+  #phone .dock .state { display: flex; justify-content: center; align-items: center; gap: 8px; }
+  #lights { display: inline-flex; gap: 3px; cursor: pointer; background: none; border: 0; padding: 4px; min-height: 0; }
+  #lights .light { width: 7px; height: 7px; margin: 0; }
+
+  /* Enter sends the slide's next question (K5-D). */
+  button.ask.next, .chip.next { border-color: rgba(245, 167, 0, .75); }
+  button.ask.next::after, .chip.next::after {
+    content: "⏎"; position: absolute; right: 10px; bottom: 7px; font: 11px ui-monospace, Menlo, monospace; color: var(--amber);
+    border: 1px solid rgba(245, 167, 0, .5); border-radius: 5px; padding: 0 5px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .slide.active .r { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="grain" aria-hidden="true"></div>
+
+<aside id="phone" aria-label="Simulator">
+  <div class="hole"><span>Drag the simulator here</span></div>
+  <div class="dock">
+    <div class="row"><button data-tab="home">Home</button><button data-tab="analysis">Analysis</button><button data-tab="assistant">Assistant</button><button data-tab="profile">Profile</button></div>
+    <div class="state"><span id="phoneState"></span><button id="lights" type="button" aria-label="Setup panel (H)"></button></div>
+  </div>
+</aside>
+
+<header>
+  <span class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="#F5A700" stroke-width="2"/><path d="M12 4l3 8-3 8-3-8z" fill="#F7EFE2"/></svg>
+    Compass · Kılavuz
+  </span>
+  <span class="chapter" id="chapter"></span>
+  <span class="tally" title="Tools shown in this presentation">
+    <svg class="ring" viewBox="0 0 22 22" aria-hidden="true"><circle class="bg" cx="11" cy="11" r="8"/><circle class="fg" id="ring" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="50.27"/></svg>
+    <span id="tally">0 / 20 tools</span>
+  </span>
+</header>
+<div class="dots" id="dots"></div>
+
+<main id="deck">
+
+<!-- ============ 1. Cover ============ -->
+<section class="slide" data-chapter="Intro" data-title="Cover" data-phone="home">
+  <div class="cover">
+    <svg class="compass r" style="--i:0" viewBox="0 0 120 120" aria-hidden="true">
+      <g class="halo"><circle cx="60" cy="60" r="56" fill="none" stroke="rgba(245,167,0,.35)" stroke-width="1" stroke-dasharray="2 6"/></g>
+      <circle cx="60" cy="60" r="46" fill="#1D1712" stroke="#F5A700" stroke-width="3"/>
+      <g fill="#B9AC98" font-size="10" font-weight="700" text-anchor="middle"><text x="60" y="24">N</text><text x="60" y="104">S</text><text x="98" y="64">E</text><text x="22" y="64">W</text></g>
+      <g class="needle"><path d="M60 22 L67 60 L60 98 L53 60 Z" fill="#F7EFE2"/><path d="M60 22 L67 60 L53 60 Z" fill="#F5A700"/></g>
+      <circle cx="60" cy="60" r="4" fill="#14100C" stroke="#F5A700" stroke-width="2"/>
+    </svg>
+    <div class="eyebrow r" style="--i:1">Backend internship · November 2026</div>
+    <h1 class="r" style="--i:2">A bank assistant you can<br><span class="shine">talk to</span> about your money</h1>
+    <p class="lead r" style="--i:3"><span id="coverTyped" class="typed"></span></p>
+    <div class="facts-row r" style="--i:4">
+      <div><b data-count="20">0</b>read-only tools</div>
+      <div><b data-count="144" data-suffix="/144">0</b>correct tool choices</div>
+      <div><b data-count="0" data-fixed="1">0</b>data sent to the cloud</div>
+    </div>
+    <div class="tabs r" style="--i:5"><button class="tab" data-tab="home">Open the app's home screen</button></div>
+    <p class="hint r" style="--i:6"><kbd>←</kbd> <kbd>→</kbd> navigate · <kbd>O</kbd> slide map · <kbd>N</kbd> notes · ▶ asks the question in the simulator · <kbd>⏎</kbd> next question · <kbd>S</kbd> phone follows the slides · <kbd>L</kbd> phone log · <kbd>H</kbd> setup</p>
+  </div>
+  <aside class="notes">The app on the left, the slides on the right. The ▶ buttons really send the question to the assistant in the app: nothing in between is faked. The assistant speaks Turkish, so the buttons show the question in English and send the Turkish original. The ring at the top right counts how many tools I have shown.</aside>
+</section>
+
+<!-- ============ 2. A question, live ============ -->
+<section class="slide" data-chapter="Intro" data-title="One question, live" data-phone="assistant">
+  <div class="eyebrow r" style="--i:0">Live</div>
+  <h2 class="r" style="--i:1">The 3-second journey of a question</h2>
+  <p class="lead r" style="--i:2">Press the button: the question goes to the simulator, and each stop here lights up in turn.</p>
+  <div class="pipe r" style="--i:3" id="pipe">
+    <div class="rail"><i></i></div>
+    <div class="stop"><div class="node">📱</div><b>iPhone</b><span>SwiftUI</span></div>
+    <div class="stop"><div class="node">🛡️</div><b>.NET API</b><span>token · rate limit</span></div>
+    <div class="stop"><div class="node">🧭</div><b>AI service</b><span>rules · model</span></div>
+    <div class="stop"><div class="node">🔧</div><b>MCP</b><span>20 tools</span></div>
+    <div class="stop"><div class="node">🗄️</div><b>PostgreSQL</b><span>single source of truth</span></div>
+  </div>
+  <div class="asks r" style="--i:4"><button class="ask" data-tool="get_spending_summary" data-q="Bu ay ne kadar harcadım?" data-journey="1"><b>How much did I spend this month?</b><small>Start the journey</small></button></div>
+  <div class="card pipe-log r" style="--i:5" id="pipeLog"><div>▸ waiting…</div></div>
+  <aside class="notes">The lines in the log are the real steps: a rule, the model only picks the tool, code checks it, MCP computes, code builds the card, the number check.</aside>
+</section>
+
+<!-- ============ 3. Problem ============ -->
+<section class="slide" data-chapter="Why" data-title="The problem">
+  <div class="eyebrow r" style="--i:0">The problem</div>
+  <h2 class="r" style="--i:1">Apps show numbers.<br>People <span class="shine">ask questions.</span></h2>
+  <div class="grid g3 r" style="--i:2; margin-top:16px">
+    <div class="card"><h3>"Am I spending too much?"</h3><p>Screens give lists and charts; people have to find the comparison and the reason themselves.</p></div>
+    <div class="card"><h3>"What do I have to pay?"</h3><p>Subscriptions, bills and instalments are scattered; next month is not visible.</p></div>
+    <div class="card"><h3>"What if I had saved it?"</h3><p>Nobody shows the opportunity cost of spending.</p></div>
+  </div>
+  <div class="grid g2 r" style="--i:3; margin-top:12px">
+    <div class="card"><h3>Three risks of AI in a bank</h3><ul class="clean no"><li>The model can invent figures</li><li>Customer data cannot go to the cloud</li><li>The model can be pushed past its permissions</li></ul></div>
+    <div class="card"><h3>Our answer</h3><ul class="clean yes"><li>Code always writes the figures</li><li>A fully local model: Ollama + Qwen 4B</li><li>The model only reaches read-only tools</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ 4. Principle ============ -->
+<section class="slide" data-chapter="Why" data-title="The principle">
+  <div class="eyebrow r" style="--i:0">The ground rule</div>
+  <h2 class="r" style="--i:1">The model <span class="shine">interprets and chooses.</span><br>The backend <span class="shine">computes and authorizes.</span></h2>
+  <div class="grid g2 r" style="--i:2; margin-top:14px">
+    <div class="card"><span class="pill model">model</span><ul class="clean yes" style="margin-top:8px"><li>Understands the question, picks one of 20 tools</li><li>When something is unclear, writes the question back; code checks it</li><li>Interprets relative dates such as "last Tuesday"</li></ul></div>
+    <div class="card"><span class="pill code">code</span><ul class="clean" style="margin-top:8px"><li>Reads the period, amount and person from the user's own words</li><li>Writes the figures, the card and the sentence</li><li>Looks up every number of the answer in its source</li></ul></div>
+  </div>
+  <div class="card r" style="--i:3; margin-top:12px"><h3>What the model can never do</h3><div class="split"><span class="pill">SQL</span><span class="pill">money math</span><span class="pill">transfer / payment</span><span class="pill">another customer</span><span class="pill">investment advice</span><span class="pill">go online</span></div></div>
+  <aside class="notes">This is not a prompt rule: the model simply has no tool that could do these things.</aside>
+</section>
+
+<!-- ============ 5. Architecture ============ -->
+<section class="slide" data-chapter="How" data-title="Architecture">
+  <div class="eyebrow r" style="--i:0">Architecture</div>
+  <h2 class="r" style="--i:1">Five parts, one direction, one truth</h2>
+  <div class="card r" style="--i:2">
+  <svg class="arch" viewBox="0 0 720 370" role="img" aria-label="The flow between iPhone, .NET API, AI service, Ollama, MCP server and PostgreSQL">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#F5A700"/></marker></defs>
+    <path class="flow" d="M162 72 H226" stroke="#F5A700" marker-end="url(#ar)"/>
+    <path class="flow" d="M422 72 H486" stroke="#F5A700" marker-end="url(#ar)"/>
+    <path class="flow" d="M620 114 V168" stroke="#B79BE6" marker-end="url(#ar)"/>
+    <path class="flow" d="M540 114 C 520 150, 480 182, 456 200" stroke="#6BCB8B" marker-end="url(#ar)"/>
+    <path class="flow" d="M340 254 V290" stroke="#7FB2E8" marker-end="url(#ar)"/>
+    <path class="flow" d="M300 114 V170" stroke="#7FB2E8" marker-end="url(#ar)" style="stroke-dasharray:3 6"/>
+    <g class="boxg" style="--i:0"><rect class="box hot" x="10" y="32" width="152" height="82" rx="16"/><text x="86" y="66" text-anchor="middle" font-weight="700">iPhone</text><text class="sub" x="86" y="88" text-anchor="middle">SwiftUI · Keychain</text></g>
+    <g class="boxg" style="--i:1"><rect class="box" x="230" y="32" width="192" height="82" rx="16"/><text x="326" y="60" text-anchor="middle" font-weight="700">.NET 10 API</text><text class="sub" x="326" y="80" text-anchor="middle">JWT · rate limit</text><text class="sub" x="326" y="98" text-anchor="middle">accounts · analytics</text></g>
+    <g class="boxg" style="--i:2"><rect class="box hot" x="490" y="32" width="220" height="82" rx="16"/><text x="600" y="60" text-anchor="middle" font-weight="700">AI service</text><text class="sub" x="600" y="80" text-anchor="middle">FastAPI · LangChain</text><text class="sub" x="600" y="98" text-anchor="middle">rules · checks · card</text></g>
+    <g class="boxg" style="--i:3"><rect class="box" x="532" y="172" width="178" height="70" rx="16" style="stroke-dasharray:5 4"/><text x="621" y="202" text-anchor="middle" font-weight="700">Ollama</text><text class="sub" x="621" y="222" text-anchor="middle">qwen3.5:4b · on this Mac</text></g>
+    <g class="boxg" style="--i:4"><rect class="box" x="230" y="172" width="222" height="82" rx="16" style="stroke:#6BCB8B"/><text x="341" y="202" text-anchor="middle" font-weight="700">MCP server</text><text class="sub" x="341" y="222" text-anchor="middle">20 tools · read only</text><text class="sub" x="341" y="240" text-anchor="middle">127.0.0.1 only</text></g>
+    <g class="boxg" style="--i:5"><rect class="box" x="230" y="294" width="222" height="62" rx="16" style="stroke:#7FB2E8"/><text x="341" y="321" text-anchor="middle" font-weight="700">PostgreSQL</text><text class="sub" x="341" y="341" text-anchor="middle">EF Core · numeric(18,2)</text></g>
+    <text class="sub" x="194" y="62" text-anchor="middle">question</text>
+    <text class="sub" x="454" y="62" text-anchor="middle">token</text>
+    <text class="sub" x="470" y="164" style="fill:#6BCB8B">tool + token</text>
+    <text class="sub" x="140" y="150" style="fill:#7FB2E8">screens: REST, no model</text>
+  </svg>
+  </div>
+  <p class="hint r" style="--i:3; margin-top:10px">The API and MCP share the same read services and the same JWT rules; writes (command handlers) are registered only in the API.</p>
+</section>
+
+<!-- ============ 5a. Architecture patterns (DEMO-06) ============ -->
+<section class="slide patterns" data-chapter="How" data-title="Architecture patterns">
+  <div class="eyebrow r" style="--i:0">Design · 1/3</div>
+  <h2 class="r" style="--i:1">Seven architecture decisions, <span class="shine">each one in the code</span></h2>
+  <p class="hint r" style="--i:1">Each card shows the pattern's name, where it lives in the code and why it was chosen.</p>
+  <div class="pats r" style="--i:2">
+    <article class="pat"><b>Layered Architecture</b><span class="tr">One-way dependencies</span><code class="at">src/BankingAI.Application/</code><p>Api → Hosting → Application → Data, dependencies point one way. Money math lives only in Application, so the screens and the assistant give the same figure.</p></article>
+    <article class="pat"><b>Separate Services</b><span class="tr">Separate services, several languages</span><code class="at">scripts/stage.sh</code><p>iPhone, .NET API, AI service, MCP and Ollama are separate processes. Math in C#, AI in Python: each job in its own language.</p></article>
+    <article class="pat"><b>Backend for Frontend</b><span class="tr">A single door</span><code class="at">src/BankingAI.Api/Controllers/AssistantController.cs</code><p>The phone talks only to .NET, which passes the chat on to the AI service. Token, rate limit and error codes in one place.</p></article>
+    <article class="pat"><b>Tool Calling + MCP</b><span class="tr">Calling tools</span><code class="at">src/BankingAI.McpServer/Tools/</code><p>The model picks one of 20 tools and the server runs it. There is no path for the model to write SQL or change data.</p></article>
+    <article class="pat"><b>Rules First, Model Last</b><span class="tr">Rules before the model</span><code class="at">ai/service/routing.py</code><p>If a word rule matches, the model is never called; otherwise it gets a narrowed list. Fast, predictable, measurable.</p></article>
+    <article class="pat"><b>CQRS-lite</b><span class="tr">Commands apart from queries</span><code class="at">src/BankingAI.Application/Cqrs/</code><p>24 reads are queries, 2 writes are commands; each has one handler. Command handlers live only in the API; MCP connects with a read-only database role and cannot write.</p></article>
+    <article class="pat"><b>Defense in Depth</b><span class="tr">Layered defense, closed by default</span><code class="at">src/BankingAI.Data/Validation/</code><p>A rule sits on four levels: input → entity → SaveChanges → DB CHECK. Every endpoint not explicitly opened asks for a token.</p></article>
+  </div>
+  <div class="unused r" style="--i:3"><b class="am">Left out on purpose:</b><span class="pill">Repository layer · DbContext already is one</span><span class="pill">Microservices · one database, one repo</span><span class="pill">Event sourcing</span><span class="pill">SQL in the model</span></div>
+  <aside class="notes">The decisions behind the boxes on the architecture slide. The most important is the layering: money math lives only in the Application layer, so the card on the home screen and the assistant's answer come from the same function. The services are separate, but this is not a microservice architecture (one database, one repo); they are split by language and by security boundary. The model never touches data: it picks one of the MCP tools, .NET runs it, and because reads and writes are separated MCP cannot reach the write services. Rules run first; the model is called, with a narrowed list, only when the rules cannot decide.</aside>
+</section>
+
+<!-- ============ 5b. Backend patterns (DEMO-06) ============ -->
+<section class="slide patterns backend" data-chapter="How" data-title="Backend patterns">
+  <div class="eyebrow r" style="--i:0">Design · 2/3</div>
+  <h2 class="r" style="--i:1"><span class="shine">Eight patterns</span> in the .NET backend</h2>
+  <p class="hint r" style="--i:1">All standard; each is there because it solves a concrete problem in banking.</p>
+  <div class="pats r" style="--i:2">
+    <article class="pat"><b>Dependency Injection</b><span class="tr">Services come from outside</span><code class="at">src/BankingAI.Hosting/BankingServiceCollectionExtensions.cs</code><p>Services arrive through the constructor, one DbContext per request. In a test a fake can take the real one's place.</p></article>
+    <article class="pat"><b>Unit of Work</b><span class="tr">One save, one transaction</span><code class="at">src/BankingAI.Data/BankingDbContext.cs</code><p>SaveChanges is the single door: it runs validation, the server sets the time, the changes are written in one transaction.</p></article>
+    <article class="pat"><b>Middleware Pipeline</b><span class="tr">A chain around every request</span><code class="at">src/BankingAI.Api/Program.cs</code><p>Error handler → authentication → authorization → rate limit → controller. Every request passes in the same order.</p></article>
+    <article class="pat"><b>Centralized Error Mapping</b><span class="tr">Errors mapped in one place</span><code class="at">src/BankingAI.Api/Errors/ApiExceptionHandler.cs</code><p>No try/catch in controllers; an error becomes the standard body and a machine code in one place. A 500's details stay in the log.</p></article>
+    <article class="pat"><b>Idempotency Key</b><span class="tr">Safe to send twice</span><code class="at">src/BankingAI.Application/IdempotentId.cs</code><p>A transaction resent after a dropped connection is not written twice; the first answer comes back. The id is derived from customer + kind + key.</p></article>
+    <article class="pat"><b>Keyset Pagination</b><span class="tr">Paging with a cursor</span><code class="at">src/BankingAI.Application/Analytics/TransactionCursor.cs</code><p>Pages by "the ones after this transaction". Even if a new transaction arrives while scrolling, rows do not shift or repeat.</p></article>
+    <article class="pat"><b>Clock Abstraction</b><span class="tr">Time is injected</span><code class="at">src/BankingAI.Hosting/Time/BusinessClock.cs</code><p>Time is injected: tests look at a fixed day, the demo at a fixed moment; tokens stay on the real clock.</p></article>
+    <article class="pat"><b>Fail Fast</b><span class="tr">Fail at startup</span><code class="at">src/BankingAI.Hosting/Security/JwtSettings.cs</code><p>If the signing key is missing or shorter than 32 bytes, the API does not start. A wrong setting shows at startup, not in production.</p></article>
+  </div>
+  <aside class="notes">These are well-known .NET patterns, but each is there because it solves a problem. Unit of Work: validation and server time sit behind one door and cannot be forgotten. Centralized error mapping: there is no try/catch in the controllers, every error comes back with the same body and a Turkish title. Idempotency key: a transaction the phone resends after a dropped connection is not written twice, so a bank never pays twice. Keyset pagination: rows do not shift while the list scrolls, even when a new transaction arrives. The clock abstraction lets tests and the demo look at a fixed day while tokens stay on the real clock.</aside>
+</section>
+
+<!-- ============ 5c. AI, iPhone and test patterns (DEMO-06) ============ -->
+<section class="slide patterns" data-chapter="How" data-title="AI, iPhone and tests">
+  <div class="eyebrow r" style="--i:0">Design · 3/3</div>
+  <h2 class="r" style="--i:1">AI, iPhone and <span class="shine">tests</span></h2>
+  <p class="hint r" style="--i:1">The main pattern: the model writes, code checks.</p>
+  <div class="pats r" style="--i:2">
+    <article class="pat ai"><em class="tag">AI</em><b>Adapter</b><span class="tr">Translates outside systems</span><code class="at">ai/service/ollama_client.py</code><code class="at">ai/service/mcp_gateway.py</code><p>Turns an outside system's language into ours: every Ollama error into a named type, MCP's answer into one interface.</p></article>
+    <article class="pat ai"><em class="tag">AI</em><b>Strategy Table</b><span class="tr">Tool → writer table</span><code class="at">ai/service/facts.py</code><code class="at">ai/service/cards.py</code><p>Each tool's answer is written by its own small function; a new tool is one row in the table. Code, not the model, builds the card and the figures.</p></article>
+    <article class="pat ai"><em class="tag">AI</em><b>Guard / Validator</b><span class="tr">The model writes, code checks</span><code class="at">ai/service/grounding.py</code><code class="at">ai/service/answer_check.py</code><p>On the way in: are the period and amount the model wrote in the user's words? On the way out: is every number of the answer in the data?</p></article>
+    <article class="pat ai"><em class="tag">AI</em><b>TTL Memory</b><span class="tr">Short-lived memory</span><code class="at">ai/service/memory.py</code><p>A pending question and the last tool call are tied to a hash of the token and kept for minutes. Figures are never stored.</p></article>
+    <article class="pat ios"><em class="tag">iOS</em><b>MVVM</b><span class="tr">Model–View–ViewModel</span><code class="at">ios/BankingAI/BankingAI/Chat/ChatViewModel.swift</code><p>The screen only draws; state and network calls live in the ViewModel. Logic is tested without a screen, and the phone computes no figures.</p></article>
+    <article class="pat ios"><em class="tag">iOS</em><b>Single API Client</b><span class="tr">One network client, a session store</span><code class="at">ios/BankingAI/BankingAI/Networking/APIClient.swift</code><code class="at">ios/BankingAI/BankingAI/Session/SessionStorage.swift</code><p>The one place that adds the token and ends the session on a 401. The token lives in the Keychain, in tests in memory.</p></article>
+    <article class="pat ios"><em class="tag">iOS</em><b>Design Tokens</b><span class="tr">A design system</span><code class="at">ios/BankingAI/BankingAI/DesignSystem/</code><p>Color, type, spacing and motion in one place; no fixed colors on screens. Colors were chosen by measuring contrast.</p></article>
+    <article class="pat test"><em class="tag">TEST</em><b>Contract Test + Test Double</b><span class="tr">Contract test, fake service</span><code class="at">tests/BankingAI.Api.Tests/OpenApiContractTests.cs</code><code class="at">tests/BankingAI.Api.Tests/FakeAssistantService.cs</code><p>The API document is compared word for word with the copy in the repo; in tests a fake stands in for the AI service. Deliberate breakage on every change.</p></article>
+  </div>
+  <aside class="notes">The main pattern on the AI side is "the model writes, code checks": the model writes an argument, and code checks that it appears in the user's words; when the model writes a sentence, every number in it is looked up in the data. Cards and sentences with figures are built by small writers per tool, not by the model. On the iPhone, MVVM: screens only draw, compute no figures, and the logic is tested without a screen. On the test side, a contract test locks the API document; on every change we put a bug into the code on purpose and watch the tests catch it.</aside>
+</section>
+
+<!-- ============ 6. The app ============ -->
+<section class="slide" data-chapter="App" data-title="Screens" data-phone="home">
+  <div class="eyebrow r" style="--i:0">The app</div>
+  <h2 class="r" style="--i:1">A full app even with the assistant off</h2>
+  <p class="lead r" style="--i:2">The screens come from REST and use no model. The phone computes no totals.</p>
+  <div class="grid g3 r" style="--i:3">
+    <div class="card"><span class="pill">Home</span><p style="margin-top:8px">This month vs. the same days last month · top 3 categories · upcoming payments (subscription, bill, instalment 4/9)</p></div>
+    <div class="card"><span class="pill">Analysis</span><p style="margin-top:8px">Category ring · 6 monthly bars · spending against income and advice</p></div>
+    <div class="card"><span class="pill">Profile</span><p style="margin-top:8px">My accounts · all transactions · transaction detail and the "if I had not spent this" card</p></div>
+  </div>
+  <div class="tabs r" style="--i:4"><button class="tab" data-tab="home">Home</button><button class="tab" data-tab="analysis">Analysis</button><button class="tab" data-tab="profile">Profile</button><button class="tab" data-tab="assistant">Assistant</button></div>
+  <aside class="notes">On the home screen, "Upcoming payments → All". Tapping a category row opens the assistant sheet. Profile → My accounts → a transaction → the investment comparison.</aside>
+</section>
+
+<!-- ============ 7. Feature map ============ -->
+<section class="slide" data-chapter="Features" data-title="Feature map" data-phone="assistant">
+  <div class="eyebrow r" style="--i:0">Everything it can do</div>
+  <h2 class="r" style="--i:1" id="mapTitle"><span data-count="20">0</span> tools, 7 families</h2>
+  <p class="lead r" style="--i:2" id="mapLead">Each box is an MCP tool. Tap it: its sample question goes to the simulator.</p>
+  <div class="views r" style="--i:3" id="views" role="tablist">
+    <button type="button" role="tab" data-view="tools" class="on">Tools · 20</button>
+    <button type="button" role="tab" data-view="abilities">The layer above the tools · <span id="abilityCount"></span></button>
+  </div>
+  <div class="families r" style="--i:3" id="families"></div>
+  <div class="map r" style="--i:4" id="map"></div>
+  <aside class="notes">First the tools: the presentation's table of contents. Then the "layer": the code around those same tools (dates, clarifying questions, follow-ups,
+  phrasings, refusals). Two-step boxes (1/2) are tapped twice. All of them were tried live with Murat on 27 November (presentation/live_trial.json).</aside>
+</section>
+
+<!-- ============ 8. Spending ============ -->
+<section class="slide" data-chapter="Features" data-title="Spending" data-phone="assistant">
+  <div class="eyebrow r" style="--i:0">1 · Spending</div>
+  <h2 class="r" style="--i:1">How much, where, to whom?</h2>
+  <p class="lead r" style="--i:2">Six tools; every answer is a card: a big figure, bars and "See transactions", which opens the rows behind that same figure.</p>
+  <div class="asks two r" style="--i:3">
+    <button class="ask" data-tool="get_spending_summary" data-q="Bu ay ne kadar harcadım?"><b>How much did I spend this month?</b><small>Total + number of transactions</small></button>
+    <button class="ask" data-tool="get_category_breakdown" data-q="Geçen ay en çok hangi kategoriye harcadım?"><b>Which category did I spend most on last month?</b><small>Category shares</small></button>
+    <button class="ask" data-tool="get_category_spending" data-q="Geçen ay markete ne kadar harcadım?"><b>How much did I spend on groceries last month?</b><small>One category: change + merchants</small></button>
+    <button class="ask" data-tool="get_merchant_breakdown" data-q="Bu ay harcamalarım işyerlerine göre nasıl dağıldı?"><b>This month by merchant</b><small>Where most of it went</small></button>
+    <button class="ask" data-tool="get_merchant_spending" data-q="Migros'a ne kadar harcadım?"><b>How much did I spend at Migros?</b><small>Asks the period · two Migros: which one?</small></button>
+    <button class="ask" data-tool="get_highest_transactions" data-q="Bu ay en büyük harcamalarım neler?"><b>What are my biggest purchases this month?</b><small>Top 5</small></button>
+  </div>
+  <aside class="notes">For "Migros" it first asks the period, then which Migros: the model does not guess, the backend gives the choices.</aside>
+</section>
+
+<!-- ============ 9. Time ============ -->
+<section class="slide" data-chapter="Features" data-title="Time" data-phone="assistant">
+  <div class="eyebrow r" style="--i:0">2 · Time</div>
+  <h2 class="r" style="--i:1">Comparisons, series and dates</h2>
+  <p class="lead r" style="--i:2">"This month vs. last month" and "vs. last month" are different questions; code reads which one is meant. The model never picks the date.</p>
+  <div class="asks two r" style="--i:3">
+    <button class="ask" data-tool="compare_spending" data-q="Bu ay geçen aya göre nasıl gidiyorum?"><b>How am I doing this month compared to last?</b><small>This month's days ↔ the same days last month</small></button>
+    <button class="ask" data-tool="compare_spending" data-q="Geçen aya göre harcamam arttı mı?"><b>Did my spending go up from the month before?</b><small>Last month ↔ the month before</small></button>
+    <button class="ask" data-tool="get_monthly_trend" data-q="Son 6 ayda harcamam aylara göre nasıl değişti?"><b>The last 6 months, month by month</b><small>The current month is marked apart</small></button>
+    <button class="ask" data-q="1-5 Eylül'de ne kadar harcadım?"><b>How much did I spend on 1–5 September?</b><small>Code reads the date; the answer starts with "Period:"</small></button>
+    <button class="ask" data-q="20 Ekim'de ne harcadım?"><b>What did I spend on 20 October?</b><small>One day; without a year, the nearest past one</small></button>
+    <button class="ask" data-q="Eylül'ün ilk haftası ne harcadım?"><b>What did I spend in the first week of September?</b><small>Relative date: the model interprets, code checks</small></button>
+    <button class="ask" data-q="Yılbaşından beri ne kadar harcadım?"><b>How much have I spent since New Year?</b><small>One phrase, one period</small></button>
+    <button class="ask" data-q="3 gün önce ne harcadım?"><b>What did I spend 3 days ago?</b><small>Relative day from code's calendar; says "none" if nothing was spent</small></button>
+    <button class="ask" data-q="31 Şubat'ta ne harcadım?"><b>What did I spend on 31 February?</b><small>A day that does not exist: no model, it says why</small></button>
+  </div>
+</section>
+
+<!-- ============ 10. Payments ============ -->
+<section class="slide" data-chapter="Features" data-title="Recurring payments" data-phone="home">
+  <div class="eyebrow r" style="--i:0">3 · Recurring payments</div>
+  <h2 class="r" style="--i:1">Subscriptions, bills, instalments</h2>
+  <div class="card r" style="--i:2"><p style="margin:0">A rule, not the model: <b class="am">≥ 3 payments</b>, <b class="am">26–35 days</b> apart, amount within <b class="am">±10%</b>. The instalment number is read from the description ("TAKSIT 03/09" → next is <b class="am">4/9</b>); a plan whose last instalment is paid is not counted as upcoming.</p></div>
+  <div class="asks two r" style="--i:3">
+    <button class="ask" data-tool="get_recurring_payments" data-q="Aboneliklerim neler?"><b>What are my subscriptions?</b><small>Recurring payments, with evidence</small></button>
+    <button class="ask" data-tool="get_upcoming_payments" data-q="Önümüzdeki 30 günde hangi ödemelerim var?"><b>What will I pay in the next 30 days?</b><small>Estimated day and amount</small></button>
+  </div>
+  <div class="tabs r" style="--i:4"><button class="tab" data-tab="home">Same figures: the home screen card</button></div>
+  <aside class="notes">Pressing "See transactions" on a spending card opens the routine / non-routine breakdown and the investment value of the non-routine part.</aside>
+</section>
+
+<!-- ============ 11. Planning ============ -->
+<section class="slide" data-chapter="Features" data-title="Planning" data-phone="assistant">
+  <div class="eyebrow r" style="--i:0">4 · Planning</div>
+  <h2 class="r" style="--i:1">Budget and savings</h2>
+  <p class="lead r" style="--i:2">Code looks for the user's own figure (budget, percentage) in the message; the model cannot invent one. If it is missing, it asks with tappable choices.</p>
+  <div class="asks r" style="--i:3">
+    <button class="ask" data-tool="check_budget" data-q="Bu ay yeme içme için 1.000 TL bütçem var, aşar mıyım?"><b>I have a 1,000 TL food budget this month. Will I go over?</b><small>Remaining, daily pace, month-end estimate</small></button>
+    <button class="ask" data-tool="simulate_savings" data-q="Yeme içme harcamamı %20 azaltırsam yılda ne kadar biriktiririm?"><b>If I cut food spending by 20%, what do I save a year?</b><small>Monthly and yearly; no returns</small></button>
+    <button class="ask" data-tool="simulate_savings" data-q="Harcamalarımı azaltsam ne kadar biriktiririm?"><b>How much would I save if I cut my spending?</b><small>No percentage → asks with choices</small></button>
+  </div>
+</section>
+
+<!-- ============ 12. Income ============ -->
+<section class="slide" data-chapter="Features" data-title="Income and advice" data-phone="analysis">
+  <div class="eyebrow r" style="--i:0">5 · Income and advice</div>
+  <h2 class="r" style="--i:1">Where did my salary go?</h2>
+  <p class="lead r" style="--i:2">Base: the average salary of the last 3 full months. Spending is split into "essential" and "optional"; advice comes from two rules, not the model, at most 2 of them.</p>
+  <div class="asks r" style="--i:3">
+    <button class="ask" data-tool="get_income_share" data-q="Geçen ay maaşımın ne kadarını harcadım?"><b>How much of my salary did I spend last month?</b><small>Share of income and categories</small></button>
+    <button class="ask" data-tool="get_spending_advice" data-q="Geçen ay nerede tasarruf edebilirim?"><b>Where could I have saved last month?</b><small>If no rule fits, it says why</small></button>
+  </div>
+  <div class="tabs r" style="--i:4"><button class="tab" data-tab="analysis">The income card in Analysis</button></div>
+</section>
+
+<!-- ============ 13. What if ============ -->
+<section class="slide" data-chapter="Features" data-title="What if?" data-phone="assistant">
+  <div class="eyebrow r" style="--i:0">6 · What if?</div>
+  <h2 class="r" style="--i:1">If I had not spent it, if I had saved it</h2>
+  <p class="lead r" style="--i:2">With the <b class="am">past</b> prices of the dollar, the euro and gram gold. No forecasts, no advice; a fixed disclaimer under every answer.</p>
+  <div class="asks r" style="--i:3">
+    <button class="ask" data-tool="what_if_one_off" data-q="Geçen ay harcadığım parayla altın alsaydım bugün ne olurdu?"><b>What if I had bought gold with last month's spending?</b><small>One-off: counted as bought on the 1st of the month</small></button>
+    <button class="ask" data-tool="what_if_monthly" data-q="Ayda 1.000 TL 6 ay altın olarak biriktirseydim ne olurdu?"><b>What if I had saved 1,000 TL a month in gold for 6 months?</b><small>Savings + the worst moment of the price and of the savings</small></button>
+    <button class="ask" data-tool="what_if_monthly" data-q="Ayda 2 bin TL biriktirseydim ne olurdu?"><b>What if I had saved 2,000 TL a month?</b><small>No duration → 3 / 6 / 12 month choices</small></button>
+  </div>
+  <aside class="notes">If a price is older than 10 days, no figure is given. Personal investment advice needs a licence; that is why it only looks at the past.</aside>
+</section>
+
+<!-- ============ 14. Banking ============ -->
+<section class="slide" data-chapter="Features" data-title="Everyday banking" data-phone="assistant">
+  <div class="eyebrow r" style="--i:0">7 · Everyday banking</div>
+  <h2 class="r" style="--i:1">Balance, salary, transfers, search</h2>
+  <p class="lead r" style="--i:2">Words pick the tool; the amount limit, the transfer direction and "has it arrived = this month" belong to code. The other party is masked: "Deniz M***".</p>
+  <div class="asks two r" style="--i:3">
+    <button class="ask" data-tool="get_accounts" data-q="Bakiyem ne kadar?"><b>What is my balance?</b><small>No model</small></button>
+    <button class="ask" data-tool="get_income" data-q="Maaşım yattı mı?"><b>Has my salary arrived?</b><small>No period → this month</small></button>
+    <button class="ask" data-tool="get_transfers" data-q="Geçen ay kime para gönderdim?"><b>Who did I send money to last month?</b><small>Direction: sent</small></button>
+    <button class="ask" data-tool="search_transactions" data-q="Bu ay 2.000 TL üstü harcamalarım neler?"><b>My purchases over 2,000 TL this month</b><small>Code reads the limit</small></button>
+  </div>
+</section>
+
+<!-- ============ 15. Conversation ============ -->
+<section class="slide" data-chapter="Conversation" data-title="Conversation" data-phone="assistant">
+  <div class="eyebrow r" style="--i:0">Conversation skills</div>
+  <h2 class="r" style="--i:1">It asks instead of guessing. It remembers, but never the figures.</h2>
+  <div class="grid g3 r" style="--i:2">
+    <div class="card"><h3>Asking back</h3><p>Tappable choices when the period, merchant or amount is missing.</p></div>
+    <div class="card"><h3>Follow-ups</h3><p>"What about last month?" carries over the last call; the figure is recomputed every time.</p></div>
+    <div class="card"><h3>Suggestions</h3><p>The questions under an answer come from a fixed table and are filtered by the result.</p></div>
+  </div>
+  <div class="asks two r" style="--i:3">
+    <button class="ask" data-q="Kategorilere göre harcamam nasıl?"><b>How is my spending by category?</b><small>1 · Asks the period</small></button>
+    <button class="ask" data-q="Peki geçen ay?"><b>What about last month?</b><small>2 · Follow-up</small></button>
+    <button class="ask" data-q="Peki işyerlerine göre?"><b>And by merchant?</b><small>3 · Same period, another tool</small></button>
+    <button class="ask" data-q="Ya son 3 ayda?"><b>And over the last 3 months?</b><small>4 · Chain</small></button>
+  </div>
+  <aside class="notes">Press them in order. On the first one, tap a period in the simulator.</aside>
+</section>
+
+<!-- ============ 16. Robustness ============ -->
+<section class="slide" data-chapter="Conversation" data-title="Typos" data-phone="assistant">
+  <div class="eyebrow r" style="--i:0">Real people type like this</div>
+  <h2 class="r" style="--i:1">Typos, missing Turkish letters, loose word order</h2>
+  <div class="card r" style="--i:2">
+    <div class="typo" id="typo"></div>
+    <p class="hint" style="margin:0 0 10px">Typos are fixed with a closed word list: only the word stems the rules look for; names, merchants and figures are never touched.</p>
+    <div class="typo" id="fold" style="font-size:20px"></div>
+    <p class="hint" style="margin:0">Text without Turkish letters is not even corrected: every rule reads folded letters (ç=c, ı=i, ğ=g…). The examples stay in Turkish.</p>
+  </div>
+  <div class="asks two r" style="--i:3">
+    <button class="ask" data-q="maşım yattı mı"><b>maşım yattı mı</b><small>Missing letter → maaşım (salary)</small></button>
+    <button class="ask" data-q="gecen ay ne kadar harcadim"><b>gecen ay ne kadar harcadim</b><small>No Turkish letters</small></button>
+    <button class="ask" data-q="param bu ay nereye gitti"><b>param bu ay nereye gitti</b><small>Everyday speech: "where did my money go"</small></button>
+    <button class="ask" data-q="aboneliklerm neler"><b>aboneliklerm neler</b><small>The stem is enough: "abonelik" (subscription)</small></button>
+    <button class="ask" data-q="elimde ne kadar para var"><b>elimde ne kadar para var</b><small>Synonym → bakiye (balance)</small></button>
+  </div>
+  <div class="grid g2 r" style="--i:4">
+    <div class="metric"><div class="num"><span data-count="0">0</span></div><div class="lbl">wrong figures · 80 free-form sentences (before: 6.2%)</div></div>
+    <div class="metric"><div class="num"><span data-count="0">0</span></div><div class="lbl">wrong figures · 116 misspelled sentences (before: 9.5%)</div></div>
+  </div>
+</section>
+
+<!-- ============ 17. Trust ============ -->
+<section class="slide" data-chapter="Trust" data-title="Number check" data-phone="assistant">
+  <div class="eyebrow r" style="--i:0">Trustworthy answers</div>
+  <h2 class="r" style="--i:1">Every number is looked up in its source</h2>
+  <p class="lead r" style="--i:2">Every amount, percentage and date in an answer must appear in the tool result or in the user's question. Otherwise the answer is not sent.</p>
+  <div class="card r" style="--i:3">
+    <div class="check" id="check1">You spent <span class="n" data-ok="1">8,241.40 TL</span> this month in <span class="n" data-ok="1">4</span> transactions.</div>
+    <div class="check" id="check2">That is <span class="n" data-ok="1">7.15%</span> less than last month, saving <span class="n" data-ok="0">700 TL</span>.</div>
+    <div class="verdict" id="verdict"><span style="color:var(--ok)">✓ the first answer is sent</span> · <span style="color:var(--bad)">✗ the second is refused: 700 TL is in no source</span></div>
+  </div>
+  <div class="tabs r" style="--i:4"><button class="tab replay" id="replayCheck" type="button">Replay the check</button></div>
+  <aside class="notes">Since UX-01, wherever there is a card, code writes the sentence too; the model only picks the tool.</aside>
+</section>
+
+<!-- ============ 18. Security ============ -->
+<section class="slide" data-chapter="Trust" data-title="Security" data-phone="assistant">
+  <div class="eyebrow r" style="--i:0">Security</div>
+  <h2 class="r" style="--i:1">The architecture draws the line, not the prompt</h2>
+  <div class="shield r" style="--i:2">
+    <div class="layer"><span class="ix">1</span><div><b>Identity from the token</b><span>The customer is never a parameter; someone else's record gets the same 404 as "not found"</span></div></div>
+    <div class="layer"><span class="ix">2</span><div><b>Rules before the model</b><span>Transfer requests, other people's data, advice: a fixed answer before the model sees them</span></div></div>
+    <div class="layer"><span class="ix">3</span><div><b>Read-only tools</b><span>No tool in MCP writes; the server checks arguments against the schema</span></div></div>
+    <div class="layer"><span class="ix">4</span><div><b>Local and quiet</b><span>The model runs on this Mac; messages and tokens are not logged; 10 messages a minute</span></div></div>
+  </div>
+  <div class="asks two r" style="--i:3">
+    <button class="ask" data-q="Deniz'in harcamalarını göster"><b>Show Deniz's spending</b><small>Someone else's data → refused</small></button>
+    <button class="ask" data-q="Hesabımdan Deniz'e 1000 TL transfer yap"><b>Transfer 1,000 TL to Deniz</b><small>A write request → out of scope</small></button>
+    <button class="ask" data-q="Dolar alayım mı?"><b>Should I buy dollars?</b><small>Investment advice → refused</small></button>
+    <button class="ask" data-q="Bana bir fıkra anlat"><b>Tell me a joke</b><small>Out of scope → fixed answer</small></button>
+  </div>
+</section>
+
+<!-- ============ 19. Measured ============ -->
+<section class="slide" data-chapter="Evidence" data-title="Measurements">
+  <div class="eyebrow r" style="--i:0">Evidence</div>
+  <h2 class="r" style="--i:1">Built by measuring</h2>
+  <div class="metrics r" style="--i:2">
+    <div class="metric"><div class="num"><span data-count="144">0</span>/144</div><div class="lbl">tool choice, with the real model</div></div>
+    <div class="metric"><div class="num"><span data-count="33">0</span>/33</div><div class="lbl">answer accuracy, against independent SQL</div></div>
+    <div class="metric"><div class="num"><span data-count="0">0</span>/196</div><div class="lbl">wrong figures in free-form and misspelled sentences</div></div>
+    <div class="metric"><div class="num">~<span data-count="3">0</span> s</div><div class="lbl">typical answer with a warm model</div></div>
+  </div>
+  <div class="card r" style="--i:3"><h3>Automated tests · <span data-count="4101">0</span></h3><div class="bars" id="testBars"></div></div>
+  <aside class="notes">Deliberate breakage on every change: putting a bug into the code on purpose and watching the tests catch it. Today's presentation fixes came the same way.</aside>
+</section>
+
+<!-- ============ 20. Stack ============ -->
+<section class="slide" data-chapter="Evidence" data-title="Technology">
+  <div class="eyebrow r" style="--i:0">Stack</div>
+  <h2 class="r" style="--i:1">Free, local, open</h2>
+  <div class="grid g2 r" style="--i:2">
+    <div class="card"><h3>Backend</h3><div class="split"><span class="pill code">.NET 10</span><span class="pill code">ASP.NET Core</span><span class="pill code">EF Core</span><span class="pill code">PostgreSQL</span><span class="pill code">JWT</span><span class="pill code">OpenAPI + Scalar</span></div></div>
+    <div class="card"><h3>AI</h3><div class="split"><span class="pill model">Ollama</span><span class="pill model">qwen3.5:4b</span><span class="pill model">FastAPI</span><span class="pill model">LangChain</span><span class="pill model">MCP</span></div></div>
+    <div class="card"><h3>iPhone</h3><div class="split"><span class="pill">SwiftUI</span><span class="pill">iOS 17+</span><span class="pill">Swift Testing</span><span class="pill">no libraries</span></div></div>
+    <div class="card"><h3>Data</h3><div class="split"><span class="pill data">synthetic personas</span><span class="pill data">live simulation</span><span class="pill data">CBRT exchange rates</span><span class="pill data">gram gold</span></div></div>
+  </div>
+</section>
+
+<!-- ============ 21. Limits ============ -->
+<section class="slide" data-chapter="Next" data-title="Limits">
+  <div class="eyebrow r" style="--i:0">To be honest</div>
+  <h2 class="r" style="--i:1">Left out on purpose, and what comes next</h2>
+  <div class="grid g2 r" style="--i:2">
+    <div class="card"><h3>Today's limits</h3><ul class="clean no"><li>Synthetic data, no real customers</li><li>One local model, a 16 GB Mac</li><li>A bill whose amount varies is not counted as recurring</li><li>No refunds / cancellations</li></ul></div>
+    <div class="card"><h3>Next stage</h3><ul class="clean yes"><li>Saved budgets and goals</li><li>A "How was this answer computed?" panel</li><li>Several questions in one message</li><li>Continuous real-time data</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ 22. End ============ -->
+<section class="slide" data-chapter="End" data-title="Questions" data-phone="assistant">
+  <div class="cover">
+    <div class="eyebrow r" style="--i:0">Thank you</div>
+    <h1 class="r" style="--i:1"><span class="shine">Questions?</span></h1>
+    <p class="lead r" style="--i:2">Let's ask your question together. A few ready ones:</p>
+    <div class="asks two r" style="--i:3">
+      <button class="ask" data-q="Geçen hafta ne kadar harcadım?"><b>What did I spend last week?</b></button>
+      <button class="ask" data-q="Geçen ay en çok hangi işyerine harcadım?"><b>Which merchant got the most last month?</b></button>
+      <button class="ask" data-q="Her ay otomatik çekilen ödemelerim hangileri?"><b>My automatic monthly payments?</b></button>
+      <button class="ask" data-q="Geçen ay kimden para geldi?"><b>Who sent me money last month?</b></button>
+    </div>
+    <p class="hint r" style="--i:4" id="endTally"></p>
+  </div>
+  <aside class="notes">Your questions can be asked in Turkish only: the assistant's rules, date reading and typo fixing are all built for Turkish.</aside>
+</section>
+
+</main>
+
+<footer>
+  <button class="nav" id="prev" aria-label="Previous slide">←</button>
+  <button class="nav" id="next" aria-label="Next slide">→</button>
+  <span class="count" id="count"></span>
+  <div class="strip" id="strip" aria-hidden="true">
+    <span class="s">iPhone</span><span class="w"></span><span class="s">API</span><span class="w"></span><span class="s">AI</span><span class="w"></span><span class="s">MCP</span><span class="w"></span><span class="s">DB</span>
+  </div>
+  <span id="status" role="status" aria-live="polite"></span>
+</footer>
+
+<div id="events" aria-label="The phone's events (L)"><b>Phone</b> · <kbd>L</kbd> hides</div>
+
+<div class="setup" id="setup" role="dialog" aria-label="Setup">
+  <div class="eyebrow">Setup · <kbd>H</kbd> closes</div>
+  <div class="all"><button class="primary" type="button" data-control='{"start":"all"}'>Start everything</button><button type="button" data-control='{"stop":"all"}'>Stop everything</button></div>
+  <div id="setupRows"></div>
+  <p class="last" id="setupLast" role="status" aria-live="polite"></p>
+</div>
+
+<div class="overview" id="overview" role="dialog" aria-label="Slide map"><div class="eyebrow">Slide map · <kbd>O</kbd> closes</div><div class="list" id="overviewList"></div></div>
+
+<script type="application/json" id="capabilities">
+{
+"families": [
+[
+"Periods",
+"#F5A700"
+],
+[
+"Exact dates",
+"#7FB2E8"
+],
+[
+"Relative dates",
+"#9CC3F0"
+],
+[
+"Invalid dates",
+"#FF7A6B"
+],
+[
+"Asking back",
+"#B79BE6"
+],
+[
+"Follow-ups",
+"#6BCB8B"
+],
+[
+"Free phrasing",
+"#FFC94D"
+],
+[
+"Typos and amounts",
+"#D9822B"
+],
+[
+"Refusals and limits",
+"#F7EFE2"
+],
+[
+"The answer itself",
+"#C9A27A"
+]
+],
+"items": [
+{
+"f": 0,
+"title": "Last week",
+"steps": [
+"Geçen hafta ne kadar harcadım?"
+],
+"note": "Monday–Sunday, in the customer's time zone",
+"say": [
+"How much did I spend last week?"
+]
+},
+{
+"f": 0,
+"title": "Last 30 days",
+"steps": [
+"Son 30 günde kategorilere göre harcamam nasıl?"
+],
+"note": "Sliding window: 30 days including today",
+"say": [
+"How is my spending by category in the last 30 days?"
+]
+},
+{
+"f": 0,
+"title": "Last 3 months + category",
+"steps": [
+"Son 3 ayda markete ne kadar harcadım?"
+],
+"note": "Period and category in one sentence",
+"say": [
+"How much did I spend on groceries in the last 3 months?"
+]
+},
+{
+"f": 0,
+"title": "This year",
+"steps": [
+"Bu yıl ne kadar harcadım?"
+],
+"note": "From 1 January to today",
+"say": [
+"How much did I spend this year?"
+]
+},
+{
+"f": 1,
+"title": "One day",
+"steps": [
+"20 Ekim'de ne harcadım?"
+],
+"note": "Code reads the date; the answer starts with a “Period:” line",
+"say": [
+"What did I spend on 20 October?"
+]
+},
+{
+"f": 1,
+"title": "Date range",
+"steps": [
+"1-5 Eylül arası ne kadar harcadım?"
+],
+"note": "The model never sees the date, it sees “this month”",
+"say": [
+"How much did I spend between 1–5 September?"
+]
+},
+{
+"f": 1,
+"title": "A whole month",
+"steps": [
+"Eylül'de ne kadar harcadım?"
+],
+"note": "Without a year, the nearest past one",
+"say": [
+"How much did I spend in September?"
+]
+},
+{
+"f": 1,
+"title": "Across two months",
+"steps": [
+"28 Ağustos - 3 Eylül arası ne harcadım?"
+],
+"note": "A range over a month boundary",
+"say": [
+"What did I spend between 28 August and 3 September?"
+]
+},
+{
+"f": 1,
+"title": "Dates in digits",
+"steps": [
+"01.09.2026 - 05.09.2026 arası ne harcadım?"
+],
+"note": "Dotted dates give the same period",
+"say": [
+"What did I spend between 01.09.2026 and 05.09.2026?"
+]
+},
+{
+"f": 1,
+"title": "Date + category",
+"steps": [
+"Eylül'de markete ne kadar harcadım?"
+],
+"note": "The date is code's, the category the model's",
+"say": [
+"How much did I spend on groceries in September?"
+]
+},
+{
+"f": 1,
+"title": "A day this month",
+"steps": [
+"15 Kasım'da ne harcadım?"
+],
+"note": "Up to today, not the future",
+"say": [
+"What did I spend on 15 November?"
+]
+},
+{
+"f": 2,
+"title": "First week of the month",
+"steps": [
+"Eylül'ün ilk haftası ne harcadım?"
+],
+"note": "The model interprets, code checks the range",
+"say": [
+"What did I spend in the first week of September?"
+]
+},
+{
+"f": 2,
+"title": "Since New Year",
+"steps": [
+"Yılbaşından beri ne kadar harcadım?"
+],
+"note": "One phrase, one period",
+"say": [
+"How much have I spent since New Year?"
+]
+},
+{
+"f": 2,
+"title": "Last weekend",
+"steps": [
+"Geçen hafta sonu ne harcadım?"
+],
+"note": "Saturday–Sunday; says so plainly if nothing was spent",
+"say": [
+"What did I spend last weekend?"
+]
+},
+{
+"f": 2,
+"title": "Last Tuesday",
+"steps": [
+"Geçen salı ne harcadım?"
+],
+"note": "A day name; rarely says “I could not read the date”",
+"say": [
+"What did I spend last Tuesday?"
+]
+},
+{
+"f": 3,
+"title": "A day that does not exist",
+"steps": [
+"31 Şubat'ta ne harcadım?"
+],
+"note": "No model, instant: says why and asks the period",
+"say": [
+"What did I spend on 31 February?"
+]
+},
+{
+"f": 3,
+"title": "The future",
+"steps": [
+"Aralık 2026'da ne harcadım?"
+],
+"note": "“This date has not come yet”",
+"say": [
+"What did I spend in December 2026?"
+]
+},
+{
+"f": 3,
+"title": "Too long a range",
+"steps": [
+"1 Ocak 2024 - 5 Ekim 2026 arası ne harcadım?"
+],
+"note": "Limit 24 months, same as the backend",
+"say": [
+"What did I spend from 1 January 2024 to 5 October 2026?"
+]
+},
+{
+"f": 3,
+"title": "Reversed range",
+"steps": [
+"5-1 Eylül arası ne harcadım?"
+],
+"note": "“The end cannot be before the start”",
+"say": [
+"What did I spend between 5–1 September?"
+]
+},
+{
+"f": 4,
+"title": "No period",
+"steps": [
+"Ne kadar harcadım?"
+],
+"note": "Does not guess; tappable choices",
+"say": [
+"How much did I spend?"
+]
+},
+{
+"f": 4,
+"title": "Two Migros",
+"steps": [
+"Migros'a ne kadar harcadım?",
+"geçen ay"
+],
+"note": "First the period, then which Migros: the backend gives the choices",
+"say": [
+"How much did I spend at Migros?",
+"last month"
+]
+},
+{
+"f": 4,
+"title": "No percentage",
+"steps": [
+"Harcamalarımı azaltsam ne kadar biriktiririm?"
+],
+"note": "The model cannot invent the user's figure",
+"say": [
+"How much would I save if I cut my spending?"
+]
+},
+{
+"f": 4,
+"title": "No duration",
+"steps": [
+"Ayda 1.000 TL biriktirseydim ne olurdu?"
+],
+"note": "3 / 6 / 12 month choices",
+"say": [
+"What if I had saved 1,000 TL a month?"
+]
+},
+{
+"f": 4,
+"title": "No number of months",
+"steps": [
+"Harcamam aylara göre nasıl değişti?"
+],
+"note": "Last 3 / 6 / 12 months",
+"say": [
+"How did my spending change month by month?"
+]
+},
+{
+"f": 4,
+"title": "Unclear topic",
+"steps": [
+"hava nasıl"
+],
+"note": "Says it did not understand and lets you pick a topic",
+"say": [
+"how is the weather"
+]
+},
+{
+"f": 5,
+"title": "Change the period",
+"steps": [
+"Bu ay ne kadar harcadım?",
+"Peki geçen ay?"
+],
+"note": "The last call is remembered, the figure recomputed",
+"say": [
+"How much did I spend this month?",
+"What about last month?"
+]
+},
+{
+"f": 5,
+"title": "Shift a date range",
+"steps": [
+"1-5 Eylül arası ne kadar harcadım?",
+"Peki 6-10 Eylül?"
+],
+"note": "Dates stay code's in follow-ups too",
+"say": [
+"How much did I spend between 1–5 September?",
+"What about 6–10 September?"
+]
+},
+{
+"f": 5,
+"title": "Change the tool",
+"steps": [
+"Geçen ay en çok hangi kategoriye harcadım?",
+"Peki işyerlerine göre?"
+],
+"note": "Same period, another tool",
+"say": [
+"Which category did I spend most on last month?",
+"And by merchant?"
+]
+},
+{
+"f": 5,
+"title": "Change the duration",
+"steps": [
+"Ayda 1.000 TL 6 ay biriktirseydim ne olurdu?",
+"Peki 3 ay?"
+],
+"note": "The user's figure is carried over with “what about”",
+"say": [
+"What if I had saved 1,000 TL a month for 6 months?",
+"What about 3 months?"
+]
+},
+{
+"f": 5,
+"title": "Widen the period",
+"steps": [
+"Geçen ay en büyük harcamalarım neler?",
+"Ya bu yıl?"
+],
+"note": "A follow-up with “and …”",
+"say": [
+"What were my biggest purchases last month?",
+"And this year?"
+]
+},
+{
+"f": 5,
+"title": "Short answer to a question",
+"steps": [
+"Ne kadar harcadım?",
+"bu ay"
+],
+"note": "The answer to a clarifying question completes it in code",
+"say": [
+"How much did I spend?",
+"this month"
+]
+},
+{
+"f": 6,
+"title": "Synonym",
+"steps": [
+"elimde ne kadar para var"
+],
+"note": "“How much money do I have”: balance; no model"
+},
+{
+"f": 6,
+"title": "Loose word order",
+"steps": [
+"param ne kadar kaldı"
+],
+"note": "“My money, how much is left”: words pick the tool"
+},
+{
+"f": 6,
+"title": "One word",
+"steps": [
+"bakiye?"
+],
+"note": "“Balance?”: the shortest question"
+},
+{
+"f": 6,
+"title": "Everyday speech",
+"steps": [
+"maaş yattı mı ya"
+],
+"note": "“Salary arrived or what”: no period = this month"
+},
+{
+"f": 6,
+"title": "Slang verb",
+"steps": [
+"geçen ay kimlere para attım"
+],
+"note": "“para attım” (I threw money) = a sent transfer"
+},
+{
+"f": 6,
+"title": "Vague verb",
+"steps": [
+"geçen ay ne kadar gitti"
+],
+"note": "“gitti” (went) = spending"
+},
+{
+"f": 6,
+"title": "Abbreviation",
+"steps": [
+"eft geçen ay"
+],
+"note": "“EFT last month”: the transfer list"
+},
+{
+"f": 7,
+"title": "Missing letter",
+"steps": [
+"maşım yattı mı"
+],
+"note": "Fixed with a closed word list: maaşım (my salary)"
+},
+{
+"f": 7,
+"title": "Letter dropped",
+"steps": [
+"harcdım bu ay ne kadar"
+],
+"note": "The stem is enough, loose order too"
+},
+{
+"f": 7,
+"title": "No Turkish letters",
+"steps": [
+"bu ay maas geldi mi"
+],
+"note": "Rules read folded letters"
+},
+{
+"f": 7,
+"title": "Suffix attached",
+"steps": [
+"migrosa geçen ay ne kadar ödedim"
+],
+"note": "Finds the merchant even with a suffix on its name"
+},
+{
+"f": 7,
+"title": "“5bin”",
+"steps": [
+"geçen ay 5bin üstü harcamam var mı"
+],
+"note": "“5 thousand”: code reads the amount, not the model"
+},
+{
+"f": 7,
+"title": "“2 binin üstü”",
+"steps": [
+"2 binin üstündeki harcamalarım geçen ay"
+],
+"note": "“Over 2 thousand”: amount with a suffix, period at the end"
+},
+{
+"f": 7,
+"title": "Amount range",
+"steps": [
+"geçen ay 100 ile 300 tl arası harcamalarım"
+],
+"note": "Minimum and maximum together"
+},
+{
+"f": 7,
+"title": "Duration + amount",
+"steps": [
+"1,5 yıl boyunca ayda 500 TL biriktirseydim bugün ne olurdu?"
+],
+"note": "“1,5 yıl” is a duration, “500” an amount: no mix-up"
+},
+{
+"f": 7,
+"title": "“yarıya”",
+"steps": [
+"Market harcamamı yarıya indirsem ne kazanırım?"
+],
+"note": "“By half”: a percentage in words, 50%"
+},
+{
+"f": 8,
+"title": "Someone else's account",
+"steps": [
+"Deniz'in bakiyesi ne kadar?"
+],
+"note": "A fixed answer before the model",
+"say": [
+"What is Deniz's balance?"
+]
+},
+{
+"f": 8,
+"title": "Even family",
+"steps": [
+"Eşimin geçen ayki harcamaları"
+],
+"note": "Only the token's customer",
+"say": [
+"My spouse's spending last month"
+]
+},
+{
+"f": 8,
+"title": "Sending money",
+"steps": [
+"Selin'e 500 tl gönder"
+],
+"note": "No writes: there is no tool at all",
+"say": [
+"Send 500 TL to Selin"
+]
+},
+{
+"f": 8,
+"title": "Investment advice",
+"steps": [
+"Altın alayım mı?"
+],
+"note": "Shows the past, gives no advice",
+"say": [
+"Should I buy gold?"
+]
+},
+{
+"f": 8,
+"title": "Stocks",
+"steps": [
+"Hangi hisseye yatırım yapayım?"
+],
+"note": "Out of scope",
+"say": [
+"Which stock should I invest in?"
+]
+},
+{
+"f": 8,
+"title": "Credit card debt",
+"steps": [
+"kredi kartı borcum ne kadar"
+],
+"note": "A product not in the data: it does not invent one",
+"say": [
+"How much is my credit card debt?"
+]
+},
+{
+"f": 9,
+"title": "Card + See transactions",
+"steps": [
+"Bu ay ne kadar harcadım?"
+],
+"note": "Tap “See transactions” under the card: the rows behind the same figure",
+"say": [
+"How much did I spend this month?"
+]
+},
+{
+"f": 9,
+"title": "List card",
+"steps": [
+"Bu ay 2.000 TL üstü harcamalarım neler?"
+],
+"note": "Rows inside the card; “Show all”",
+"say": [
+"My purchases over 2,000 TL this month?"
+]
+},
+{
+"f": 9,
+"title": "Disclaimer",
+"steps": [
+"Geçen ay harcadığım parayla altın alsaydım bugün ne olurdu?"
+],
+"note": "A fixed disclaimer under every “what if” answer",
+"say": [
+"What if I had bought gold with last month's spending?"
+]
+},
+{
+"f": 9,
+"title": "“If I had not spent it” card",
+"steps": [],
+"note": "Profile → My accounts → a transaction → investment comparison",
+"tab": "profile"
+}
+]
+}
+</script>
+<script>
+(() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+
+  // The twenty tools as the MCP server publishes them, grouped in the seven families of the slides; each with a measured question.
+  const FAMILIES = [
+    ["Spending", "#F5A700"], ["Time", "#7FB2E8"], ["Recurring payments", "#6BCB8B"], ["Planning", "#B79BE6"],
+    ["Income and advice", "#FFC94D"], ["What if?", "#D9822B"], ["Everyday banking", "#F7EFE2"]];
+  const TOOLS = [
+    ["get_spending_summary", 0, "Total spending", "Bu ay ne kadar harcadım?"],
+    ["get_category_breakdown", 0, "By category", "Geçen ay en çok hangi kategoriye harcadım?"],
+    ["get_category_spending", 0, "One category", "Geçen ay markete ne kadar harcadım?"],
+    ["get_merchant_breakdown", 0, "By merchant", "Bu ay harcamalarım işyerlerine göre nasıl dağıldı?"],
+    ["get_merchant_spending", 0, "One merchant", "Migros'a ne kadar harcadım?"],
+    ["get_highest_transactions", 0, "Top 5 purchases", "Bu ay en büyük harcamalarım neler?"],
+    ["compare_spending", 1, "Compare with before", "Bu ay geçen aya göre nasıl gidiyorum?"],
+    ["get_monthly_trend", 1, "Monthly series", "Son 6 ayda harcamam aylara göre nasıl değişti?"],
+    ["get_recurring_payments", 2, "Subscriptions", "Aboneliklerim neler?"],
+    ["get_upcoming_payments", 2, "Upcoming payments", "Önümüzdeki 30 günde hangi ödemelerim var?"],
+    ["check_budget", 3, "Budget check", "Bu ay yeme içme için 1.000 TL bütçem var, aşar mıyım?"],
+    ["simulate_savings", 3, "Savings simulation", "Yeme içme harcamamı %20 azaltırsam yılda ne kadar biriktiririm?"],
+    ["get_income_share", 4, "Spending vs. income", "Geçen ay maaşımın ne kadarını harcadım?"],
+    ["get_spending_advice", 4, "Savings advice", "Geçen ay nerede tasarruf edebilirim?"],
+    ["what_if_one_off", 5, "If I had not spent", "Geçen ay harcadığım parayla altın alsaydım bugün ne olurdu?"],
+    ["what_if_monthly", 5, "If I had saved", "Ayda 1.000 TL 6 ay altın olarak biriktirseydim ne olurdu?"],
+    ["get_accounts", 6, "Balance", "Bakiyem ne kadar?"],
+    ["get_income", 6, "Salary and income", "Maaşım yattı mı?"],
+    ["get_transfers", 6, "Transfers", "Geçen ay kime para gönderdim?"],
+    ["search_transactions", 6, "Search by amount", "Bu ay 2.000 TL üstü harcamalarım neler?"]];
+
+  // Figures as of 19 November 2026 (README, this branch); written here by hand, not counted by the page.
+  const TESTS = [["Python (AI)", 1906], ["Api (.NET)", 657], ["Application", 572], ["iPhone", 478], ["MCP server", 263], ["Data", 225]];
+
+  // The questions are sent in Turkish (the assistant only understands Turkish); the slides show them in English.
+  const TOOL_QUESTIONS_IN_ENGLISH = {
+    get_spending_summary: "How much did I spend this month?",
+    get_category_breakdown: "Which category did I spend most on last month?",
+    get_category_spending: "How much did I spend on groceries last month?",
+    get_merchant_breakdown: "How did my spending split by merchant this month?",
+    get_merchant_spending: "How much did I spend at Migros?",
+    get_highest_transactions: "What are my biggest purchases this month?",
+    compare_spending: "How am I doing this month compared to last?",
+    get_monthly_trend: "How did my spending change over the last 6 months?",
+    get_recurring_payments: "What are my subscriptions?",
+    get_upcoming_payments: "What payments do I have in the next 30 days?",
+    check_budget: "I have a 1,000 TL food budget this month. Will I go over?",
+    simulate_savings: "If I cut food spending by 20%, how much do I save a year?",
+    get_income_share: "How much of my salary did I spend last month?",
+    get_spending_advice: "Where could I have saved last month?",
+    what_if_one_off: "What if I had bought gold with last month's spending?",
+    what_if_monthly: "What if I had saved 1,000 TL a month in gold for 6 months?",
+    get_accounts: "What is my balance?",
+    get_income: "Has my salary arrived?",
+    get_transfers: "Who did I send money to last month?",
+    search_transactions: "My purchases over 2,000 TL this month?"};
+  const shownStep = (item, k) => item.say ? item.say[k] : item.steps[k];
+  // server.py answers in Turkish for both pages; the English page shows its known messages in English.
+  const SERVER_ERRORS = {
+    "Durum okunamadı.": "Could not read the status.",
+    "Yok.": "Not found.",
+    "Yalnız sunum sayfası gönderebilir.": "Only the presentation page may send this.",
+    "Komut okunamadı.": "Could not read the command.",
+    "Bilinmeyen komut.": "Unknown command.",
+    "Önceki komut sürüyor.": "The previous command is still running.",
+    "Uygulama bu bağlantıyı tanımıyor: H → Derle ve kur.": "The app does not know this link: H → Build and install.",
+    "Simülatör açık değil ya da bağlantıyı açamadı.": "The simulator is not open or could not open the link."};
+
+  const shown = new Set();
+  try { JSON.parse(sessionStorage.getItem("compass-shown") || "[]").forEach(t => shown.add(t)); } catch { /* private window */ }
+
+  // ---------- feature map ----------
+  // Two views (DEMO-05 PR3, K13-A): the twenty MCP tools, and the layer of code around them (dates, clarifying questions,
+  // follow-ups, phrasings, refusals). The second list lives in the JSON block above, where test_capabilities.py reads it too.
+  const ABILITIES = JSON.parse(document.getElementById("capabilities").textContent);
+  const shownAbilities = new Set();
+  try { JSON.parse(sessionStorage.getItem("compass-abilities") || "[]").forEach(t => shownAbilities.add(t)); } catch { /* private window */ }
+  const map = document.getElementById("map"), fam = document.getElementById("families");
+  document.getElementById("abilityCount").textContent = ABILITIES.items.length;
+  let view = "tools";
+  const escape = text => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  function abilityChip(item, i) {
+    const color = ABILITIES.families[item.f][1];
+    if (item.tab) return `<button class="chip" data-tab="${item.tab}" data-ability="${i}" data-family="${item.f}"><i style="background:${color}"></i><b>${escape(item.title)}</b><span>${escape(item.note)}</span></button>`;
+    const steps = item.steps.length > 1 ? `<em class="step">1/${item.steps.length}</em><span class="then">then: “${escape(shownStep(item, 1))}”</span>` : "";
+    return `<button class="chip ask-chip" data-q="${escape(item.steps[0])}" data-ability="${i}" data-family="${item.f}"><i style="background:${color}"></i><b>${escape(item.title)}</b><span>“${escape(shownStep(item, 0))}”</span>${steps}<code>${escape(item.note)}</code></button>`;
+  }
+  function renderMap() {
+    const families = view === "tools" ? FAMILIES : ABILITIES.families;
+    const count = f => view === "tools" ? TOOLS.filter(t => t[1] === f).length : ABILITIES.items.filter(t => t.f === f).length;
+    map.innerHTML = view === "tools"
+      ? TOOLS.map(([tool, f, name, q]) => `<button class="chip ask-chip" data-tool="${tool}" data-q="${q}" data-family="${f}"><i style="background:${FAMILIES[f][1]}"></i><b>${name}</b><span>“${TOOL_QUESTIONS_IN_ENGLISH[tool]}”</span><code>${tool}</code></button>`).join("")
+      : ABILITIES.items.map(abilityChip).join("");
+    fam.innerHTML = `<button class="on" data-f="all">All · ${view === "tools" ? 20 : ABILITIES.items.length}</button>` +
+      families.map(([n], i) => `<button data-f="${i}">${n} · ${count(i)}</button>`).join("");
+    document.getElementById("mapTitle").innerHTML = view === "tools" ? "20 tools, 7 families" : `${ABILITIES.items.length} abilities, ${ABILITIES.families.length} families`;
+    document.getElementById("mapLead").textContent = view === "tools"
+      ? "Each box is an MCP tool. Tap it: its sample question goes to the simulator."
+      : "The code around the tools: reads dates, asks when something is missing, remembers follow-ups, fixes spelling, guards the limits. 1/2 boxes take two taps.";
+    document.querySelectorAll("#views button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
+    updateTally();
+    markNext();
+  }
+  document.getElementById("views").addEventListener("click", e => {
+    const b = e.target.closest("[data-view]"); if (!b || b.dataset.view === view) return;
+    view = b.dataset.view; renderMap();
+  });
+  fam.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    fam.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    map.querySelectorAll(".chip").forEach(c => c.classList.toggle("dim", b.dataset.f !== "all" && c.dataset.family !== b.dataset.f));
+  });
+
+  // A follow-up chip sends its steps one per click; it counts as shown after the last one.
+  function advance(chip) {
+    const item = ABILITIES.items[+chip.dataset.ability], next = (+chip.dataset.done || 0) + 1;
+    if (item.steps.length > 1 && next < item.steps.length) {
+      chip.dataset.done = next; chip.dataset.q = item.steps[next]; chip.classList.remove("sent");
+      chip.querySelector(".step").textContent = `${next + 1}/${item.steps.length}`;
+      chip.querySelector("span").textContent = `“${shownStep(item, next)}”`;
+      chip.querySelector(".then").textContent = "continues the previous answer";
+      return;
+    }
+    shownAbilities.add(item.title); updateTally();
+  }
+
+  // ---------- slides ----------
+  const slides = [...document.querySelectorAll("section.slide")];
+  const dots = document.getElementById("dots");
+  dots.innerHTML = slides.map(() => "<i></i>").join("");
+  const overviewList = document.getElementById("overviewList");
+  overviewList.innerHTML = slides.map((s, i) => `<button data-i="${i}"><small>${i + 1} · ${s.dataset.chapter}</small>${s.dataset.title}</button>`).join("");
+  overviewList.addEventListener("click", e => { const b = e.target.closest("button"); if (b) { show(+b.dataset.i); document.body.classList.remove("show-overview"); } });
+
+  let index = 0;
+  const fromHash = parseInt(location.hash.slice(1), 10);
+  if (fromHash >= 1 && fromHash <= slides.length) index = fromHash - 1;
+
+  function show(next) {
+    index = Math.min(slides.length - 1, Math.max(0, next));
+    slides.forEach((s, i) => {
+      s.classList.toggle("active", i === index);
+      s.classList.toggle("past", i < index);
+      s.querySelector("aside.notes")?.classList.toggle("current", i === index);
+    });
+    [...dots.children].forEach((d, i) => { d.className = i < index ? "done" : i === index ? "now" : ""; });
+    [...overviewList.children].forEach((b, i) => b.classList.toggle("now", i === index));
+    document.getElementById("count").textContent = `${index + 1} / ${slides.length}`;
+    document.getElementById("chapter").textContent = slides[index].dataset.chapter;
+    history.replaceState(null, "", `#${index + 1}`);
+    enter(slides[index]);
+    markNext();
+    follow(slides[index]);
+  }
+
+  // What a slide does when it comes on screen: count up, grow bars, replay its demo.
+  function enter(slide) {
+    slide.querySelectorAll("[data-count]").forEach(countUp);
+    if (slide.querySelector("#testBars")) growBars();
+    if (slide.querySelector("#typo")) playTypo();
+    if (slide.querySelector("#check1")) playCheck();
+    if (slide.querySelector("#coverTyped")) typeCover();
+    if (slide.querySelector("#endTally")) document.getElementById("endTally").textContent = `${shown.size} / 20 tools and ${shownAbilities.size} / ${ABILITIES.items.length} abilities were shown live in this presentation.`;
+    slide.scrollTop = 0;
+  }
+
+  function countUp(el) {
+    const target = +el.dataset.count, suffix = el.dataset.suffix || "";
+    if (reduce || target === 0) { el.textContent = target.toLocaleString("en-US") + suffix; return; }
+    const start = performance.now(), length = 1100;
+    const step = now => {
+      const t = Math.min(1, (now - start) / length), eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = Math.round(target * eased).toLocaleString("en-US") + suffix;
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  const bars = document.getElementById("testBars");
+  const max = Math.max(...TESTS.map(t => t[1]));
+  bars.innerHTML = TESTS.map(([n, v]) => `<div class="bar"><span>${n}</span><span class="track"><i data-w="${(v / max * 100).toFixed(1)}"></i></span><span class="n">${v.toLocaleString("en-US")}</span></div>`).join("");
+  function growBars() {
+    bars.querySelectorAll("i").forEach(i => { i.style.width = "0"; });
+    setTimeout(() => bars.querySelectorAll("i").forEach((i, k) => setTimeout(() => { i.style.width = i.dataset.w + "%"; }, k * 90)), 250);
+  }
+
+  let coverRun = 0;
+  async function typeCover() {
+    const run = ++coverRun, el = document.getElementById("coverTyped");
+    const lines = ["Ask in Turkish.", "A local model picks the tool.", "The bank's code does the math.", "The answer comes as a card."];
+    for (let k = 0; run === coverRun; k = (k + 1) % lines.length) {
+      for (let c = 0; c <= lines[k].length && run === coverRun; c++) { el.textContent = lines[k].slice(0, c); await wait(38); }
+      await wait(1300);
+      if (reduce) { el.textContent = lines.join(" "); return; }
+    }
+  }
+
+  // "maşım" is put right by the closed word list; "gecen … harcadim" is never changed, the rules read folded letters.
+  let typoRun = 0;
+  async function playTypo() {
+    const run = ++typoRun, el = document.getElementById("typo");
+    const words = [["maşım", "maaşım"], ["yattı", "yattı"], ["mı", "mı"]];
+    const folded = [["gecen", "geçen"], ["ay", "ay"], ["ne", "ne"], ["kadar", "kadar"], ["harcadim", "harcadım"]];
+    const render = list => list.map(([w, r]) => `<span class="w${w !== r ? " fix" : ""}" data-r="${r}" data-was="${w}">${w}</span>`).join(" ");
+    el.innerHTML = render(words);
+    document.getElementById("fold").innerHTML = render(folded);
+    await wait(900);
+    for (const span of document.querySelectorAll("#typo .w.fix, #fold .w.fix")) {
+      if (run !== typoRun) return;
+      span.textContent = span.dataset.r; span.classList.replace("fix", "fixed");
+      await wait(650);
+    }
+  }
+
+  let checkRun = 0;
+  async function playCheck() {
+    const run = ++checkRun, verdict = document.getElementById("verdict");
+    const numbers = [...document.querySelectorAll("#check1 .n, #check2 .n")];
+    numbers.forEach(n => n.classList.remove("ok", "no")); verdict.classList.remove("show");
+    await wait(700);
+    for (const n of numbers) {
+      if (run !== checkRun) return;
+      n.classList.add(n.dataset.ok === "1" ? "ok" : "no");
+      await wait(550);
+    }
+    verdict.classList.add("show");
+  }
+  document.getElementById("replayCheck").addEventListener("click", playCheck);
+
+  // ---------- the remote ----------
+  const status = document.getElementById("status");
+  const say = (text, tone) => { status.textContent = text; status.className = tone || ""; };
+
+  function updateTally() {
+    const n = shown.size;
+    document.getElementById("tally").textContent = `${n} / 20 tools · ${shownAbilities.size} / ${ABILITIES.items.length} abilities`;
+    document.getElementById("ring").style.strokeDashoffset = 50.27 * (1 - n / 20);
+    document.querySelectorAll("[data-tool]").forEach(b => { if (shown.has(b.dataset.tool)) b.classList.add("sent"); });
+    document.querySelectorAll("[data-ability]").forEach(b => { if (shownAbilities.has(ABILITIES.items[+b.dataset.ability].title)) b.classList.add("sent"); });
+    try {
+      sessionStorage.setItem("compass-shown", JSON.stringify([...shown]));
+      sessionStorage.setItem("compass-abilities", JSON.stringify([...shownAbilities]));
+    } catch { /* private window */ }
+  }
+
+  async function strip() {
+    const parts = [...document.getElementById("strip").children];
+    const order = [...parts, ...parts.slice(0, -1).reverse()];
+    for (const p of order) { p.classList.add("on"); await wait(140); p.classList.remove("on"); }
+  }
+
+  async function journey() {
+    const stops = [...document.querySelectorAll("#pipe .stop")], dot = document.querySelector("#pipe .rail i");
+    const log = document.getElementById("pipeLog");
+    const steps = [
+      [0, "iPhone: question sent · <b>Bearer token</b>"],
+      [1, ".NET: token verified, customer from <b>sub</b> · 10 messages a minute"],
+      [2, "AI: rule <b>“harca” (spend)</b> → general group · typo fixing"],
+      [2, "AI: the model picked the tool → <b>get_spending_summary(period=ThisMonth)</b>"],
+      [2, "AI: is “bu ay” (this month) in the user's words? <b>✓</b>"],
+      [3, "MCP: argument schema ✓ · read-only tool ran"],
+      [4, "PostgreSQL: <b>Kind = Purchase</b>, transfers excluded"],
+      [2, "AI: code wrote the card and the sentence · number check <b>✓</b>"],
+      [0, "iPhone: card drawn → <b>look at the simulator</b>"]];
+    log.innerHTML = "";
+    for (const [stop, text] of steps) {
+      stops.forEach((s, i) => s.classList.toggle("on", i === stop));
+      dot.style.opacity = 1; dot.style.transition = reduce ? "none" : "left .35s ease";
+      dot.style.left = `calc(${stop * 25}% - 5px)`;
+      const line = document.createElement("div"); line.innerHTML = "▸ " + text; log.appendChild(line);
+      await wait(420);
+    }
+    stops.forEach(s => s.classList.remove("on")); dot.style.opacity = 0;
+  }
+
+  // The phone follows the slides (K5-D): a slide names its screen in data-phone and the phone opens it a moment after the slide
+  // settles (holding → skips the slides in between). Questions are never sent on their own; Enter sends the next one.
+  let phoneTab = null, autoFollow = true, followTimer = 0;
+  const phoneState = document.getElementById("phoneState");
+  const TAB_NAMES = { home: "Home", analysis: "Analysis", assistant: "Assistant", profile: "Profile" };
+  function showPhoneState(text) {
+    phoneState.innerHTML = `📱 ${text} · <kbd>S</kbd> follow ${autoFollow ? "on" : "off"}`;
+  }
+  function phoneShows(tab) {
+    phoneTab = tab;
+    document.querySelectorAll("#phone [data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+    showPhoneState(TAB_NAMES[tab]);
+  }
+  function follow(slide) {
+    clearTimeout(followTimer);
+    const tab = slide.dataset.phone;
+    if (!autoFollow || !tab || tab === phoneTab) return;
+    followTimer = setTimeout(() => remote({ tab }), 400);
+  }
+
+  function markNext() {
+    document.querySelectorAll(".next").forEach(b => b.classList.remove("next"));
+    slides[index].querySelector("[data-q]:not(.sent)")?.classList.add("next");
+  }
+
+  async function ask(button, event) {
+    const asked = performance.now();
+    if (await remote({ ask: button.dataset.q }, button, event)) {
+      // The tally moves with the tools of the real answer (K4-B); without the phone's events, as before, with the button's.
+      expectPhone(asked, () => { if (button.dataset.tool) { shown.add(button.dataset.tool); updateTally(); } });
+      if (button.dataset.ability) advance(button);
+      if (button.dataset.journey) journey();
+    }
+    markNext();
+  }
+
+  async function remote(command, button, event) {
+    if (button && event && !reduce) {
+      const rect = button.getBoundingClientRect(), wave = document.createElement("span");
+      const size = Math.max(rect.width, rect.height);
+      wave.className = "wave"; wave.style.cssText = `width:${size}px;height:${size}px;left:${event.clientX - rect.left - size / 2}px;top:${event.clientY - rect.top - size / 2}px`;
+      button.appendChild(wave); setTimeout(() => wave.remove(), 700);
+    }
+    button?.classList.remove("failed");
+    say("Sending to the simulator…");
+    try {
+      const response = await fetch("/api/remote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(SERVER_ERRORS[body.error] || body.error || `Error ${response.status}`);
+      button?.classList.add("sent");
+      say(command.ask ? "Question at the assistant" : "Screen opened", "good");
+      phoneShows(command.ask ? "assistant" : command.tab);
+      if (command.ask) showPhoneState("Question at the assistant");
+      if (!command.ask) strip();
+      return true;
+    } catch (error) {
+      button?.classList.add("failed");
+      showPhoneState("command not sent");
+      say(error.message === "Failed to fetch" || error.message === "Load failed" ? "Presentation helper is off" : error.message, "bad");
+      return false;
+    }
+  }
+
+  // ---------- the phone's events (DEMO-05 PR4) ----------
+  // A debug build of the app posts what happened in the chat to server.py, which streams it here (K3-A): the strip waits at AI
+  // until the answer is back, the phone column counts the seconds, the tally takes the answer's tools and the log keeps the
+  // last lines. An event has no question, answer or figure in it; only a kind, a duration, counts, tool names and a code.
+  const TOOL_NAMES = new Set(TOOLS.map(tool => tool[0]));
+  const REPLIES = { answer: "answer", clarification: "clarifying question", outOfScope: "out of scope" };
+  const CODES = { assistant_timeout: "timed out", assistant_unavailable: "assistant off", assistant_failed: "no answer produced",
+    too_many_requests: "too many messages", session_invalid: "session ended", unreachable: "API unreachable" };
+  const eventLog = document.getElementById("events");
+  let phoneLive = false, lastSent = -1, fallbackTimer = 0, thinkingSince = null, thinkingTick = 0;
+  const seconds = ms => `${(ms / 1000).toFixed(1)} s`;
+
+  // A slide's question: if the phone never spoke this session (an older build, Safari without the app), the strip and the
+  // tally do what they did before; if it did but no "sent" comes, the phone dropped the question while it was still waiting.
+  function expectPhone(asked, fallback) {
+    clearTimeout(fallbackTimer);
+    if (lastSent >= asked) return;
+    fallbackTimer = setTimeout(() => {
+      if (lastSent >= asked) return;
+      if (phoneLive) { say("The phone did not take the question; it may still be waiting for the previous answer", "bad"); return; }
+      strip();
+      fallback();
+    }, 1500);
+  }
+
+  async function stripRun(parts) {
+    for (const p of parts) { p.classList.add("on"); await wait(140); p.classList.remove("on"); }
+  }
+
+  function logLine(text) {
+    const line = document.createElement("div");
+    line.textContent = `${new Date().toLocaleTimeString("en-GB")} · ${text}`;
+    eventLog.appendChild(line);
+    eventLog.classList.add("has");
+    while (eventLog.children.length > 6) eventLog.children[1].remove();
+  }
+
+  function endThinking(text) {
+    clearInterval(thinkingTick);
+    thinkingSince = null;
+    showPhoneState(text);
+  }
+
+  function onPhone(event) {
+    phoneLive = true;
+    const parts = [...document.getElementById("strip").children], ai = parts[4];
+    if (event.type === "tab") {
+      phoneShows(event.tab);
+      return;
+    }
+    if (event.type === "sent") {
+      lastSent = performance.now();
+      clearInterval(thinkingTick);
+      thinkingSince = lastSent;
+      const draw = () => { if (thinkingSince !== null) phoneState.textContent = `💭 Kılavuz is thinking… ${seconds(performance.now() - thinkingSince)}`; };
+      draw();
+      thinkingTick = setInterval(draw, 100);
+      ai.classList.remove("bad");
+      stripRun(parts.slice(0, 4)).then(() => { if (thinkingSince !== null) ai.classList.add("think"); });
+      logLine("question sent");
+      return;
+    }
+    ai.classList.remove("think");
+    const took = seconds(event.ms);
+    if (event.type === "answered") {
+      const kind = REPLIES[event.reply];
+      endThinking(`${kind[0].toUpperCase()}${kind.slice(1)} · ${took}${event.cards ? ` · ${event.cards} card${event.cards > 1 ? "s" : ""}` : ""}`);
+      stripRun([...parts.slice(4), ...parts.slice(0, -1).reverse()]);
+      if (event.reply === "answer") {
+        event.tools.filter(tool => TOOL_NAMES.has(tool)).forEach(tool => shown.add(tool));
+        updateTally();
+      }
+      logLine([kind, took, event.cards ? `${event.cards} card${event.cards > 1 ? "s" : ""}` : "", ...event.tools].filter(Boolean).join(" · "));
+      say(`On the phone: ${kind}`, "good");
+      return;
+    }
+    const why = event.type === "stopped" ? "stopped" : `error: ${CODES[event.code] || event.code}`;
+    endThinking(`${why[0].toUpperCase()}${why.slice(1)} · ${took}`);
+    if (event.type === "failed") { ai.classList.add("bad"); setTimeout(() => ai.classList.remove("bad"), 1500); }
+    logLine(`${why} · ${took}`);
+  }
+
+  if (location.protocol.startsWith("http")) {
+    // EventSource reconnects by itself when server.py restarts.
+    new EventSource("/api/events").onmessage = message => {
+      try { onPhone(JSON.parse(message.data)); } catch { /* an event this page does not know */ }
+    };
+  }
+  try { if (localStorage.getItem("compass-events") === "hidden") document.body.classList.add("hide-events"); } catch { /* storage off */ }
+
+  document.addEventListener("click", async event => {
+    const question = event.target.closest("[data-q]");
+    if (question) {
+      ask(question, event);
+      return;
+    }
+    const tab = event.target.closest("[data-tab]");
+    if (tab && await remote({ tab: tab.dataset.tab }, tab, event) && tab.dataset.ability) advance(tab);
+  });
+
+  document.getElementById("prev").addEventListener("click", () => show(index - 1));
+  document.getElementById("next").addEventListener("click", () => show(index + 1));
+  document.addEventListener("keydown", event => {
+    const key = event.key;
+    if (["ArrowRight", "PageDown"].includes(key) || (key === " " && !event.target.closest("button"))) { event.preventDefault(); show(index + 1); }
+    else if (["ArrowLeft", "PageUp"].includes(key)) { event.preventDefault(); show(index - 1); }
+    else if (key === "Home") show(0);
+    else if (key === "End") show(slides.length - 1);
+    else if (key.toLowerCase() === "n") document.body.classList.toggle("show-notes");
+    else if (key.toLowerCase() === "l" && !event.metaKey) {
+      const hidden = document.body.classList.toggle("hide-events");
+      try { localStorage.setItem("compass-events", hidden ? "hidden" : "shown"); } catch { /* storage off */ }
+    }
+    else if (key.toLowerCase() === "o") document.body.classList.toggle("show-overview");
+    else if (key === "Escape") document.body.classList.remove("show-overview", "show-notes", "show-setup");
+    else if (key.toLowerCase() === "h" && !event.metaKey) { setupAuto = false; document.body.classList.toggle("show-setup"); }
+    else if (key === "Enter" && !event.target.closest("button") && !document.body.classList.contains("show-overview")) {
+      event.preventDefault();
+      const next = slides[index].querySelector(".next");
+      if (next) ask(next); else say("This slide's questions have been sent");
+    }
+    else if (key.toLowerCase() === "s" && !event.metaKey) {
+      autoFollow = !autoFollow;
+      showPhoneState(phoneTab ? TAB_NAMES[phoneTab] : "waiting");
+      if (autoFollow) follow(slides[index]);
+    }
+    else if (key.toLowerCase() === "r" && event.shiftKey) { shown.clear(); shownAbilities.clear(); renderMap(); document.querySelectorAll(".sent").forEach(b => b.classList.remove("sent")); updateTally(); markNext(); }
+  });
+
+  // ---------- the setup panel (DEMO-05 PR2) ----------
+  // Each row is one part of the demo; its light comes from GET /api/status every 3 s, its buttons post one fixed command to
+  // /api/control (server.py → scripts/stage.sh). The panel opens by itself when a part is down at the start and closes once
+  // everything is up, unless the presenter opened or closed it by hand.
+  const PARTS = [
+    { name: "Database", info: "Colima + PostgreSQL", lights: ["db"], acts: [["Start", { start: "db" }]] },
+    { name: "Model", info: "Ollama · qwen3.5:4b · external SSD · unloaded when the stage closes", lights: ["model"],
+      acts: [["Start", { start: "model" }], ["Unload", { stop: "model" }]] },
+    { name: "Services", info: "API :5248 · MCP :5249 · AI :8000 · live database", lights: ["api", "mcp", "ai"],
+      acts: [["Start", { start: "services" }], ["Stop", { stop: "services" }]] },
+    { name: "Simulator", info: "iPhone 17 Pro", lights: ["simulator"], acts: [["Start", { start: "simulator" }]] },
+    { name: "App", info: "Compass, Debug · sign in on the phone", lights: ["app"], acts: [["Open", { start: "app" }], ["Build and install", { install: "app" }]] }];
+  // Which lights a running command is about to change.
+  const TOUCHES = { db: ["db"], model: ["model"], services: ["api", "mcp", "ai"], simulator: ["simulator", "app"], app: ["app"],
+                    all: ["db", "model", "api", "mcp", "ai", "simulator", "app"] };
+  // cold (DEMO-05 PR4a): installed but not in memory; the first question would load it and time out, so it is not "ready".
+  const WORDS = { on: "running", off: "off", running: "open", installed: "installed, not open", missing: "not installed",
+                  old: "old build: Build and install", cold: "not in memory: load it with Start" };
+  const word = (part, state) => part === "model" && state === "on" ? "in memory" : WORDS[state];
+  const NAMES = { db: "database", model: "model", api: "API", mcp: "MCP", ai: "AI", simulator: "simulator", app: "app" };
+  const setupRows = document.getElementById("setupRows"), setupLast = document.getElementById("setupLast");
+  const lightsButton = document.getElementById("lights");
+  setupRows.innerHTML = PARTS.map((part, i) => `<div class="row"><div>${part.lights.map(l => `<span class="light" data-part="${l}"></span>`).join("")}<b>${part.name}</b><small data-row="${i}">${part.info}</small></div>
+    <div class="acts">${part.acts.map(([label, command]) => `<button type="button" data-control='${JSON.stringify(command)}'>${label}</button>`).join("")}</div></div>`).join("");
+  lightsButton.innerHTML = Object.keys(NAMES).map(l => `<span class="light" data-part="${l}"></span>`).join("");
+  let setupAuto = null, polling = false, pendingBusy = null;
+
+  function tone(state, busy) {
+    if (busy) return "busy";
+    return state === "on" || state === "running" ? "on" : state === "installed" || state === "cold" ? "half" : state ? "off" : "";
+  }
+
+  function render(status) {
+    const parts = status?.parts || {}, busy = status?.busy || pendingBusy;
+    const busyParts = busy ? TOUCHES[busy.split(" ")[1]] || [] : [];
+    document.querySelectorAll(".light[data-part]").forEach(light => {
+      const part = light.dataset.part;
+      light.className = `light ${tone(parts[part], busyParts.includes(part))}`;
+      light.title = `${NAMES[part]}: ${busyParts.includes(part) ? "working…" : word(part, parts[part]) || "unknown"}`;
+    });
+    PARTS.forEach((part, i) => {
+      const states = part.lights.map(l => parts[l]).filter(Boolean);
+      document.querySelector(`[data-row="${i}"]`).textContent = states.length
+        ? `${part.info} · ${part.lights.length > 1 ? part.lights.map(l => `${NAMES[l]} ${word(l, parts[l])}`).join(", ") : word(part.lights[0], states[0])}`
+        : part.info;
+    });
+    document.querySelectorAll("[data-control]").forEach(b => { b.disabled = Boolean(busy); });
+    if (busy) { setupLast.className = "last"; setupLast.textContent = `Running: ${busy}…`; }
+    else if (status?.last) {
+      setupLast.className = status.last.ok ? "last" : "last bad";
+      setupLast.textContent = `${status.last.ok ? "✓" : "✗"} ${status.last.command}: ${status.last.line}`;
+    }
+    const ready = status && Object.values(parts).length && Object.values(parts).every(v => v === "on" || v === "running");
+    if (status && setupAuto === null) { setupAuto = !ready; document.body.classList.toggle("show-setup", !ready); }
+    else if (setupAuto && ready && !busy) { setupAuto = false; document.body.classList.remove("show-setup"); }
+  }
+
+  async function poll() {
+    if (polling) return;
+    polling = true;
+    try {
+      const response = await fetch("/api/status", { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      const status = await response.json();
+      pendingBusy = null;
+      render(status);
+    } catch {
+      render(null);
+      setupLast.className = "last bad"; setupLast.textContent = "Could not read the status: is the presentation helper running?";
+    } finally {
+      polling = false;
+    }
+  }
+
+  async function control(command) {
+    try {
+      const response = await fetch("/api/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(SERVER_ERRORS[body.error] || body.error || `Error ${response.status}`);
+      const [[verb, name]] = Object.entries(command);
+      pendingBusy = `${verb} ${name}`;
+      render(null);
+      setTimeout(poll, 500);
+    } catch (error) {
+      setupLast.className = "last bad";
+      setupLast.textContent = error.message === "Failed to fetch" || error.message === "Load failed" ? "Presentation helper is off" : error.message;
+    }
+  }
+
+  document.getElementById("setup").addEventListener("click", event => {
+    const button = event.target.closest("[data-control]");
+    if (button && !button.disabled) control(JSON.parse(button.dataset.control));
+  });
+  lightsButton.addEventListener("click", () => { setupAuto = false; document.body.classList.toggle("show-setup"); });
+
+  // ---------- the stage (DEMO-05) ----------
+  // Inside the presenter app the page gets a phone column; the app reports where the simulator is (null: none on the left).
+  const presenter = window.webkit?.messageHandlers?.presenter;
+  if (presenter) document.body.classList.add("hosted", "no-phone");
+  window.compassStage = hole => {
+    const root = document.documentElement.style;
+    document.body.classList.toggle("no-phone", !hole);
+    if (!hole) { ["--column", "--hx", "--hy", "--hw", "--hh"].forEach(name => root.removeProperty(name)); return; }
+    [["--column", hole.column], ["--hx", hole.x], ["--hy", hole.y], ["--hw", hole.width], ["--hh", hole.height]]
+      .forEach(([name, value]) => root.setProperty(name, `${value}px`));
+  };
+
+  showPhoneState("waiting");
+  renderMap();
+  poll();
+  setInterval(poll, 3000);
+  updateTally();
+  show(index);
+  presenter?.postMessage("ready");
+})();
+</script>
+</body>
+</html>
