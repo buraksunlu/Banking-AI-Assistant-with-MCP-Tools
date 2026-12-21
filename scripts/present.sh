@@ -6,13 +6,19 @@
 #
 #   scripts/present.sh            # the stage; ⌘Q in it ends the presentation
 #   scripts/present.sh --safari   # the old two-window layout; Ctrl-C ends it
+#   scripts/present.sh --en       # the English slides (DEMO-07); the questions sent to the app stay Turkish
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 URL="http://127.0.0.1:7300/"
 APP="presentation/host/build/CompassPresenter.app"
 mode="stage"
-[[ "${1:-}" == "--safari" ]] && mode="safari"
+for argument in "$@"; do
+  case "$argument" in
+    --safari) mode="safari" ;;
+    --en) URL="http://127.0.0.1:7300/en" ;;
+  esac
+done
 
 if ! curl -fsS -m 2 http://localhost:5248/api/health > /dev/null 2>&1; then
   echo "present: the API is not answering on :5248; start scripts/run-live.sh in another terminal (the slides work, the answers will not)"

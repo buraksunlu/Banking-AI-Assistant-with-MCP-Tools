@@ -1014,6 +1014,14 @@ Xcode ve gereksiz uygulamaları kapatmak, uzun ölçümlerin arasında modeli bo
   tablosu, Guard, TTL bellek, MVVM, tek ağ istemcisi, tasarım sistemi, sözleşme testi + sahte servis). Her desen kodda doğrulandı.
   Sunum testleri 56 → 63 (`test_patterns.py`: her yol repoda, kart sayıları 7/8/8, notlar, sıra, düğme yok); 7 kasıtlı bozmanın hepsi
   yakalandı. Ekran görüntüsüyle sığma kontrol edildi (1044×860); sahnede elle kontrol kullanıcıda. README'de yetenek haritası slayt 7 → 10.
+- [x] DEMO-07 — Etkileşimli sunumun İngilizce kopyası (21 Aralık 2026 kullanıcı isteği, dal `demo-07-english-presentation`; K1-A ekranda
+  İngilizce, simülatöre giden soru Türkçe; K2-A ayrı dosya + soru eşitliği testi). `presentation/index-en.html` (25 slayt, notlar, hazırlık
+  paneli, günlük, 57 yetenek kutusunun başlık ve notu İngilizce; yetenek verisinde isteğe bağlı `say` alanı adımın İngilizcesini gösterir,
+  serbest yazılış ve yazım hatası kutularında Türkçe örnek kalır), `server.py` `GET /en`, `scripts/present.sh --en`. Sunucunun Türkçe hata
+  metinleri İngilizce sayfada bilinen bir tabloyla çevrilir (sunucu değişmedi). `test_english.py`: iki sayfa aynı soruları aynı sırayla
+  gönderir (`live_trial.cases`), aynı araç/sekme/ekran/komut öznitelikleri, aynı yetenek aileleri ve slayt sayısı; böylece canlı deneme
+  (`live_trial.json`) İngilizce sayfa için de geçerli. Sunum testleri 63 → 69; 8 kasıtlı bozmanın hepsi yakalandı. Tarayıcıda gezildi
+  (konsol hatasız); simülatörle canlı deneme yapılmadı.
 - [x] AI-17 — **Sonuç (27 Kasım 2026, dal `ai-17-selector-text-limit`; docs/local-ai.md "AI-17").** Kök neden Ollama 0.40.16'nın MLX önek
   önbelleği: qwen3.5'in yinelemeli katmanlarının durumu yalnız istem işlenirken geçilen noktalarda kaydediliyor, sonradan kurulamıyor; bir
   istem türünün ilk iki farklı çağrısı ve ilk takip baştan işleniyor, ikinci çağrı ayrılma noktasına kayıt bırakıyor. Denemedeki 24 sn'lik

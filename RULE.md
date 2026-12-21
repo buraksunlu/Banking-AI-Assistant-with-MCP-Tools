@@ -970,6 +970,9 @@ COMPLETED
   arkasında üç slayt (25 slayt), "Nasıl" bölümü: mimari desenler 7 kart + "bilerek yok" şeridi, .NET backend desenleri 8, AI/iPhone/test
   desenleri 8. Her kart İngilizce ad, Türkçe ad, kodda yol ve neden; uzun anlatım konuşmacı notunda. Slaytlar simülatöre soru göndermez
   (canlı deneme gerekmez). `presentation/test_patterns.py` kartlardaki her yolun repoda olduğunu, kart sayılarını, notları ve sırayı denetler.
+- İngilizce sunum (DEMO-07, 21 Aralık 2026, `demo-07-english-presentation`; K1-A K2-A): `presentation/index-en.html`, `GET /en`,
+  `scripts/present.sh --en`. Ekranda İngilizce, gönderilen soru Türkçe (asistan yalnız Türkçe anlar). Bir slayt değişirse iki sayfa birlikte
+  güncellenir; `test_english.py` gönderilen soruların, özniteliklerin ve slayt sayısının aynı olduğunu denetler.
 - Ters yön (DEMO-05 PR4, 30 Kasım 2026, `demo-05e-phone-events`; K1-A K2-B K3-A K4-B K5-A K6-A K7-A K8-A; docs/ios.md "iOS-af"): telefon
   (yalnız DEBUG) `ChatViewModel.onEvent` → `App/DemoEvents` ile `sent` / `answered` / `failed` / `stopped` / `tab` olaylarını `server.py`
   `POST /api/event`'e gönderir (soru, cevap, tutar alanı yok; araç adı cevabın `toolCalls`'ından, argüman yok), sayfa `GET /api/events`

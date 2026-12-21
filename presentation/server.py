@@ -12,7 +12,7 @@ The other way (DEMO-05 PR4): the app, in a debug build only, posts what happened
 failed, stopped, a tab shown) and the page follows `/api/events`. An event carries no question, answer or amount: only a type,
 a duration, counts, tool names and an error code, each checked and written out again here.
 
-    python3 presentation/server.py            # http://127.0.0.1:7300
+    python3 presentation/server.py            # http://127.0.0.1:7300 (Turkish slides), http://127.0.0.1:7300/en (English)
 """
 
 import json
@@ -215,10 +215,11 @@ def open_in_simulator(url: str) -> None:
 def make_handler(open_url: Callable[[str], None], root: Path, control: Callable[[list[str]], bool] | None = None,
                  status: Callable[[], dict] | None = None, events: Events | None = None,
                  keepalive: float = 15.0) -> type[BaseHTTPRequestHandler]:
-    """The request handler: `GET /` is the slides, `GET /api/status` the setup panel's lights, `GET /api/events` the phone's
+    """The request handler: `GET /` is the slides (`GET /en` the English copy), `GET /api/status` the setup panel's lights, `GET /api/events` the phone's
     events as they come, `POST /api/remote` one command for the simulator, `POST /api/control` one for the stage and
     `POST /api/event` one event from the phone; every other path is a 404."""
-    page = root / "index.html"
+    # The English copy sends the same Turkish questions; only what is shown on the slides is in English (DEMO-07).
+    pages = {"/": root / "index.html", "/index.html": root / "index.html", "/en": root / "index-en.html"}
     events = events or Events()
     if control is None or status is None:
         stage = Stage()
@@ -237,10 +238,10 @@ def make_handler(open_url: Callable[[str], None], root: Path, control: Callable[
                     self.log_message("status: %s", error)
                     self.answer(502, {"error": "Durum okunamadı."})
                 return
-            if self.path not in ("/", "/index.html"):
+            if self.path not in pages:
                 self.answer(404, {"error": "Yok."})
                 return
-            body = page.read_bytes()
+            body = pages[self.path].read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
