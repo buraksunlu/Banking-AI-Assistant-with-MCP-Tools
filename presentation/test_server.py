@@ -386,9 +386,15 @@ class RemoteTests(unittest.TestCase):
         status, page = self.get("/")
         self.assertEqual(status, 200)
         self.assertIn("<title>", page)
-        for path in ("/server.py", "/../todo.md", "/%2e%2e/todo.md", "/index.html/x"):
+        for path in ("/server.py", "/../todo.md", "/%2e%2e/todo.md", "/index.html/x", "/index-en.html", "/en/x"):
             with self.subTest(path=path):
                 self.assertEqual(self.get(path)[0], 404)
+
+    def test_the_english_slides_are_served_at_en(self):
+        status, page = self.get("/en")
+        self.assertEqual(status, 200)
+        self.assertIn('<html lang="en">', page)
+        self.assertIn('<html lang="tr">', self.get("/")[1])
 
 
 if __name__ == "__main__":
